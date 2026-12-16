@@ -46,7 +46,6 @@ EXTENSION_SHARE_PATH = INSTALL_PATH / "share" / "postgresql" / "extension"
 EXTENSION_PACKAGES = {
     "pgvector": "pgembed_pgvector",
     "vectorchord": None,
-    "age": None,
     "psql_bm25s": None,
     "timescaledb": None,
     "pg_cron": None,
@@ -77,7 +76,6 @@ EXTENSION_ARTIFACT_STEMS = {
 EXTENSION_SO_FILES = {
     "pgvector": ("vector.dylib", "vector.so", "vector.dll"),
     "vectorchord": ("vchord.dylib", "vchord.so", "vchord.dll"),
-    "age": ("age.dylib", "age.so", "age.dll"),
     "psql_bm25s": ("psql_bm25s.dylib", "psql_bm25s.so", "psql_bm25s.dll"),
     "timescaledb": ("timescaledb.dylib", "timescaledb.so", "timescaledb.dll"),
     "pg_cron": ("pg_cron.dylib", "pg_cron.so", "pg_cron.dll"),
@@ -268,7 +266,6 @@ def get_extension_create_name(name: str) -> str:
     return {
         "pgvector": "vector",
         "vectorchord": "vchord",
-        "age": "age",
         "psql_bm25s": "psql_bm25s",
         "timescaledb": "timescaledb",
         "pg_cron": "pg_cron",

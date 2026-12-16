@@ -1,6 +1,6 @@
 [project]
 name = "pgembed" # Required
-version = "0.3.0rc3"  # PostgreSQL 18 pre-release
+version = "0.3.0rc3"  # PostgreSQL 19 pre-release
 description = "Self-contained postgres server for your python applications" # Required
 readme = "README.md" # Optional
 requires-python = ">=3.12"
@@ -34,7 +34,7 @@ include = ["pgembed*", "pgembed_pg*"]  # package names should match these glob p
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-    "integration: requires a complete bundled PostgreSQL 18 installation",
+    "integration: requires a complete bundled PostgreSQL 19 installation",
     "tigerfs_mount: requires a working FUSE/TigerFS mount environment",
 ]
 

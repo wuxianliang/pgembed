@@ -1,0 +1,41 @@
+diff --git a/src/compiled/arg.rs b/src/compiled/arg.rs
+index ad46f84..560b7cb 100644
+--- a/src/compiled/arg.rs
++++ b/src/compiled/arg.rs
+@@ -10,7 +10,7 @@ impl SchemaArg {
+     /// immutable, so equal bytes mean an equal schema.
+     pub fn stored_bytes(&self) -> &[u8] {
+         let ptr = self.0.cast_mut_ptr::<pg_sys::varlena>();
+-        unsafe { std::slice::from_raw_parts(ptr.cast::<u8>(), pgrx::varsize_any(ptr)) }
++        unsafe { std::slice::from_raw_parts(ptr.cast::<u8>(), pg_sys::varsize_any(ptr.cast())) }
+     }
+ 
+     pub fn decode(&self) -> JsonSchema {
+diff --git a/src/compiled/callsite.rs b/src/compiled/callsite.rs
+index b2cfab2..7bbe821 100644
+--- a/src/compiled/callsite.rs
++++ b/src/compiled/callsite.rs
+@@ -34,17 +34,21 @@ unsafe extern "C-unwind" fn drop_fn_extra_cache<F: Cached>(arg: *mut std::ffi::c
+     }
+ }
+ 
++unsafe fn node_is(node: *mut pg_sys::Node, tag: pg_sys::NodeTag) -> bool {
++    !node.is_null() && unsafe { (*node).type_ } == tag
++}
++
+ /// `get_fn_expr_arg_stable` also accepts `PARAM_EXTERN` params, whose value changes between
+ /// calls sharing one `FmgrInfo` (e.g. a PL/pgSQL variable in a loop).
+ unsafe fn schema_arg_is_const(flinfo: *mut pg_sys::FmgrInfo) -> bool {
+     unsafe {
+         let expr = (*flinfo).fn_expr;
+-        if !is_a(expr, pg_sys::NodeTag::T_FuncExpr) {
++        if !node_is(expr, pg_sys::NodeTag::T_FuncExpr) {
+             return false;
+         }
+         let args = PgList::<pg_sys::Node>::from_pg((*expr.cast::<pg_sys::FuncExpr>()).args);
+         args.get_ptr(0)
+-            .is_some_and(|arg| is_a(arg, pg_sys::NodeTag::T_Const))
++            .is_some_and(|arg| node_is(arg, pg_sys::NodeTag::T_Const))
+     }
+ }
+ 

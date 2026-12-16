@@ -639,40 +639,6 @@ class PostgresServer:
             f"{_extension_sql_name(get_extension_create_name(package_name))};"
         )
 
-    def age_setup(self, conn=None):
-        import psycopg2
-
-        close_conn = conn is None
-        if conn is None:
-            conn = psycopg2.connect(self.get_uri())
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute("LOAD 'age';")
-                cursor.execute('SET search_path = ag_catalog, "$user", public;')
-                try:
-                    cursor.execute("SELECT * FROM ag_catalog.create_graph('my_graph');")
-                except Exception:
-                    conn.rollback()
-            conn.commit()
-        finally:
-            if close_conn:
-                conn.close()
-
-    def age_query(self, query: str, graph_name: str = "my_graph") -> list:
-        import psycopg2
-
-        conn = psycopg2.connect(self.get_uri())
-        try:
-            self.age_setup(conn)
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "SELECT * FROM ag_catalog.cypher(%s, %s) AS (result agtype);",
-                    (graph_name, query),
-                )
-                return cursor.fetchall()
-        finally:
-            conn.close()
-
     def __enter__(self):
         self._count += 1
         return self

@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
 
 env:
-  PG_BUILD_CACHE_EPOCH: pg18-bundle-v2
-  RUST_TOOLCHAIN: '1.96.0'
-  CARGO_PGRX_VERSION: '0.17.0'
+  PG_BUILD_CACHE_EPOCH: pg19-bundle-v2
+  RUST_TOOLCHAIN: '1.100.0'
+  CARGO_PGRX_VERSION: '0.20.1'
 
 jobs:
   static_tests:
@@ -84,17 +84,17 @@ jobs:
             os: macos-latest
             arch: arm64
             deployment-target: '26.0' # minos 26.0. This does not claim compatibility with older macOS.
-            extensions: pgvector vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber pggql tigerfs uuid-ossp provsql
+            extensions: pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe kyber pggql tigerfs uuid-ossp provsql
           - runner: ubuntu-latest
             os: ubuntu-latest
             arch: x86_64
             deployment-target: ''
-            extensions: pgvector vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber pggql tigerfs uuid-ossp provsql
+            extensions: pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe kyber pggql tigerfs uuid-ossp provsql
           - runner: ubuntu-24.04-arm
             os: ubuntu-latest
             arch: aarch64
             deployment-target: ''
-            extensions: pgvector vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber pggql tigerfs uuid-ossp provsql
+            extensions: pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe kyber pggql tigerfs uuid-ossp provsql
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -118,7 +118,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install --upgrade cibuildwheel
-      - name: Restore PostgreSQL 18 native cache (macOS only)
+      - name: Restore PostgreSQL 19 native cache (macOS only)
         if: ${{ matrix.os != 'ubuntu-latest' && github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/') }}
         id: restore-postgres
         uses: actions/cache/restore@v4
@@ -140,7 +140,7 @@ jobs:
       - name: Assert system GNU Make 3.81 (macOS)
         if: matrix.os == 'macos-latest'
         run: make --version | grep -q '^GNU Make 3\.81$'
-      - name: Build native PostgreSQL 18 payload (macOS)
+      - name: Build native PostgreSQL 19 payload (macOS)
         if: ${{ matrix.os != 'ubuntu-latest' && steps.restore-postgres.outputs.cache-hit != 'true' }}
         shell: bash
         env:
@@ -153,7 +153,7 @@ jobs:
           export IS_MUSL=0
           cargo install cargo-pgrx --version "$CARGO_PGRX_VERSION" --locked
           make EXTENSIONS="$EXTENSIONS" build
-      - name: Save PostgreSQL 18 native cache (macOS)
+      - name: Save PostgreSQL 19 native cache (macOS)
         if: ${{ matrix.os != 'ubuntu-latest' && steps.restore-postgres.outputs.cache-hit != 'true' && github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/cache/save@v4
         with:
@@ -181,9 +181,9 @@ jobs:
           CIBW_BEFORE_ALL_MACOS: |
             brew install jq llvm cmake ninja openssl icu4c@78 curl bison boost
             export IS_MUSL=0
-            rustup install 1.96.0
-            rustup default 1.96.0
-            cargo install cargo-pgrx --version 0.17.0 --locked
+            rustup install 1.100.0
+            rustup default 1.100.0
+            cargo install cargo-pgrx --version 0.20.1 --locked
             make EXTENSIONS="${{ matrix.extensions }}" build
           CIBW_BEFORE_ALL_LINUX: |
             set -e
@@ -202,21 +202,21 @@ jobs:
             # openssl-sys (cargo-pgrx dependency) no longer accepts the 1.1.1
             # in this image; point it at the OpenSSL 3 built above.
             export OPENSSL_DIR=/usr/local/curl-pg/openssl
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.96.0
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.100.0
             export PATH="$HOME/.cargo/bin:/usr/lib/ccache:$PATH"
-            rustup default 1.96.0
-            cargo install cargo-pgrx --version 0.17.0 --locked
+            rustup default 1.100.0
+            cargo install cargo-pgrx --version 0.20.1 --locked
             export IS_MUSL=0
             # no RUSTFLAGS target-features: AVX2/FMA produce an x86-64-v3
             # binary that auditwheel's manylinux policy rejects
             make EXTENSIONS="${{ matrix.extensions }}" build
-          CIBW_ENVIRONMENT_LINUX: PATH="$HOME/.cargo/bin:$PATH:/project/src/pgembed/pginstall/bin" EXTENSIONS="${{ matrix.extensions }}" RUSTUP_TOOLCHAIN=1.96.0 OPENSSL_DIR=/usr/local/curl-pg/openssl PG_NET_CURL_PREFIX=/usr/local/curl-pg PGSQL_HTTP_CURL_CONFIG=/usr/local/curl-pg/bin/curl-config
+          CIBW_ENVIRONMENT_LINUX: PATH="$HOME/.cargo/bin:$PATH:/project/src/pgembed/pginstall/bin" EXTENSIONS="${{ matrix.extensions }}" RUSTUP_TOOLCHAIN=1.100.0 OPENSSL_DIR=/usr/local/curl-pg/openssl PG_NET_CURL_PREFIX=/usr/local/curl-pg PGSQL_HTTP_CURL_CONFIG=/usr/local/curl-pg/bin/curl-config
           CIBW_ENVIRONMENT_MANYLINUX: LIBCLANG_PATH=/usr/lib64
           # No LDFLAGS: "-lssl -lcrypto" here linked Homebrew OpenSSL into the
           # postgres binary as an absolute install name, which the wheel
           # dependency audit rejects. pgcrypto vendors openssl@3 into prefix/lib
           # and relativize rewrites those names to @loader_path.
-          CIBW_ENVIRONMENT_MACOS: PATH="$PWD/src/pgembed/pginstall/bin:$HOME/.cargo/bin:/opt/homebrew/opt/ccache/bin:$PATH" MACOSX_DEPLOYMENT_TARGET=${{ matrix.deployment-target }} EXTENSIONS="${{ matrix.extensions }}" RUSTUP_TOOLCHAIN=1.96.0 BINDGEN_EXTRA_CLANG_ARGS="$(pg_config --cppflags) -I$(xcrun --show-sdk-path)/usr/include -I/opt/homebrew/include"
+          CIBW_ENVIRONMENT_MACOS: PATH="$PWD/src/pgembed/pginstall/bin:$HOME/.cargo/bin:/opt/homebrew/opt/ccache/bin:$PATH" MACOSX_DEPLOYMENT_TARGET=${{ matrix.deployment-target }} EXTENSIONS="${{ matrix.extensions }}" RUSTUP_TOOLCHAIN=1.100.0 BINDGEN_EXTRA_CLANG_ARGS="$(pg_config --cppflags) -I$(xcrun --show-sdk-path)/usr/include -I/opt/homebrew/include"
           MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment-target }}
         run: python -m cibuildwheel --output-dir wheelhouse
       - name: Audit repaired wheel native dependencies
@@ -242,12 +242,15 @@ jobs:
             wheelhouse/postgres-bundle-config.stamp
             release-evidence/wheel-sha256s.txt
             release-evidence/source-locks.json
-          name: pg18-bundle-attestation-${{ matrix.os }}-${{ matrix.arch }}
+          name: pg19-bundle-attestation-${{ matrix.os }}-${{ matrix.arch }}
           if-no-files-found: error
           overwrite: true
 
   build_standalone_wheels:
     name: Build standalone extension wheels on ${{ matrix.os }}-${{ matrix.arch }}
+    # stannum has no PostgreSQL 19 build yet (pgrx 0.19.1 has no pg19 feature);
+    # it is out of the PG19 bundle until its port lands.
+    if: ${{ false }}
     needs: [static_tests, migration_boundary]
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -271,7 +274,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Restore PostgreSQL 18 native cache (macOS only)
+      - name: Restore PostgreSQL 19 native cache (macOS only)
         if: ${{ matrix.os != 'ubuntu-latest' && github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/') }}
         id: restore-postgres
         uses: actions/cache/restore@v4
@@ -331,11 +334,11 @@ jobs:
               apt-get update
               apt-get install -y ccache jq gcc perl libssl-dev zlib1g-dev libxml2-dev llvm-dev clang-dev pkg-config cmake ninja-build libcurl4-openssl-dev libicu-dev libglib2.0-dev flex bison
             fi
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.96.0
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.100.0
             export PATH="$HOME/.cargo/bin:/usr/lib/ccache:$PATH"
             export IS_MUSL=0
-            rustup default 1.96.0
-            cargo install cargo-pgrx --version 0.17.0 --locked
+            rustup default 1.100.0
+            cargo install cargo-pgrx --version 0.20.1 --locked
             make EXTENSIONS=stannum build
             python3 tools/build_standalone_extension_wheel.py --extension stannum \
               --install-prefix src/pgembed/pginstall \
@@ -351,6 +354,9 @@ jobs:
 
   stannum_release_gate:
     name: Stannum release gate on ${{ matrix.os }}-${{ matrix.arch }}
+    # stannum has no PostgreSQL 19 build yet (pgrx 0.19.1 has no pg19 feature);
+    # it is out of the PG19 bundle until its port lands.
+    if: ${{ false }}
     needs: build_wheels
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -374,7 +380,7 @@ jobs:
           path: dist
       - uses: actions/download-artifact@v4
         with:
-          name: pg18-bundle-attestation-${{ matrix.os }}-${{ matrix.arch }}
+          name: pg19-bundle-attestation-${{ matrix.os }}-${{ matrix.arch }}
           path: evidence
       - name: Record the candidate wheel identity
         run: |
@@ -456,7 +462,7 @@ jobs:
         # fell back to a local prefix cannot pass.
         #
         # test_bundled_tools.py is included because it attests the shipped
-        # extension set; the TigerFS mount and the wider PostgreSQL 18 lifecycle
+        # extension set; the TigerFS mount and the wider PostgreSQL 19 lifecycle
         # suites run against the same wheel in runtime_integration.
         run: |
           . .venv-gate/bin/activate
@@ -514,7 +520,7 @@ jobs:
         run: |
           mkdir -p test-reports
           pytest -q --junitxml=test-reports/installed-wheel-smoke.xml tests/test_bundled_tools.py
-      - name: PostgreSQL 18 native integration
+      - name: PostgreSQL 19 native integration
         run: pytest -q --junitxml=test-reports/native-integration.xml -m integration tests/test_pgembed.py tests/test_tigerfs_pg18.py
       - name: Dump PostgreSQL server logs on failure
         if: failure()
@@ -546,7 +552,7 @@ jobs:
           name: python-package-distributions-macos-latest-arm64
           path: dist
       - run: python -m pip install "$(find dist -name '*cp312*.whl' | head -n 1)" pytest
-      - name: Mount and unmount TigerFS against PostgreSQL 18
+      - name: Mount and unmount TigerFS against PostgreSQL 19
         run: |
           mkdir -p test-reports
           pytest -q --junitxml=test-reports/tigerfs-mount.xml -m tigerfs_mount tests/test_tigerfs_pg18.py
@@ -567,14 +573,14 @@ jobs:
   # Sharma); this fork has no `pypi` environment and no trusted-publisher entry
   # for that project, so a tag push would run the whole pipeline and then fail
   # at the upload. The wheels and their attestations are the distribution: the
-  # `python-package-distributions-*` and `pg18-bundle-attestation-*` artifacts
+  # `python-package-distributions-*` and `pg19-bundle-attestation-*` artifacts
   # carry the same content, with the source locks that name what was built.
   # Reinstating publishing needs either maintainership of the PyPI project or a
   # different package name, and both are decisions, not configuration.
   publish-to-pypi:
     if: ${{ startsWith(github.ref, 'refs/tags/') }}
-    name: Publish PostgreSQL 18 pre-release to PyPI
-    needs: [static_tests, migration_boundary, build_wheels, runtime_integration, stannum_release_gate, tigerfs_mount_macos]
+    name: Publish PostgreSQL 19 pre-release to PyPI
+    needs: [static_tests, migration_boundary, build_wheels, runtime_integration, tigerfs_mount_macos]
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -586,7 +592,7 @@ jobs:
       - name: Require an alpha, beta, or release-candidate tag
         run: |
           echo "$GITHUB_REF_NAME" | grep -Eq '(a|b|rc)[0-9]+$' || {
-            echo "The first PostgreSQL 18 release must use a pre-release tag (a, b, or rc)." >&2
+            echo "The first PostgreSQL 19 release must use a pre-release tag (a, b, or rc)." >&2
             exit 1
           }
       - uses: actions/download-artifact@v4
@@ -596,7 +602,7 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          pattern: pg18-bundle-attestation-*
+          pattern: pg19-bundle-attestation-*
           path: evidence
       - name: Verify every publishable wheel against archived build evidence
         run: python tools/release_evidence.py verify --wheel-dir dist --evidence-dir evidence

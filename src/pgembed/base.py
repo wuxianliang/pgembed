@@ -45,7 +45,7 @@ BASE_PROFILE = ExtensionProfile(
         # Order matters for the first entry: vchord builds on pgvector's types.
         "pgvector",
         "vectorchord",
-        "stannum",
+        # stannum is out of the PostgreSQL 19 bundle until it has a pg19 build.
         "pg_typesafe",
         "pgmq",
         "pg_jsonschema",
@@ -66,7 +66,7 @@ BASE_PROFILE = ExtensionProfile(
         "jev.model": DEFAULT_JEV_MODEL,
     },
     description=(
-        "vectors (pgvector + VectorChord), BM25 with jieba (stannum), native Jev "
+        "vectors (pgvector + VectorChord), native Jev "
         "decision predicates (typesafe, api.tu-zi.com jev-1.14), queues (pgmq), "
         "JSON Schema, hierarchy (ltree), trigram matching, crypto helpers"
     ),
@@ -96,7 +96,7 @@ GNOMON_PROFILE = ExtensionProfile(
     ),
 )
 
-# Kyber is opt-in because live queries need logical WAL on PostgreSQL 18 and
+# Kyber is opt-in because live queries need logical WAL and
 # preloading kyber installs cluster-wide commit/observer hooks. Both choices
 # are useful for a live-query server but inappropriate to impose on base.
 KYBER_PROFILE = ExtensionProfile(
@@ -104,9 +104,9 @@ KYBER_PROFILE = ExtensionProfile(
     extensions=("kyber",),
     preload=("kyber",),
     settings={
-        # PostgreSQL 14-18 require logical WAL before Kyber can decode commits.
-        # This is a postmaster-start setting, so it must be written before the
-        # first launch rather than repaired after CREATE EXTENSION fails.
+        # Logical WAL from the first start: PostgreSQL 19 could raise the
+        # effective level on demand, but writing it here keeps every commit
+        # decodable from the start, as on earlier majors.
         "wal_level": "logical",
     },
     description=(

@@ -73,7 +73,6 @@ EXPECTED_FIREBIRD_SOURCE_SUBMODULES = {
 DEFAULT_SOURCE_LOCKS = {
     "pgvector": "pgvector=sha256:69f4019389af05dc1c9548deb8628e62878e6e207c03907f2b8af2016472cdaa:v0.8.2",
     "vectorchord": "vectorchord=sha256:d70b5595bfc852f1f24c05c0a40272e7deecbb0ddf8ffdddec5afa42c2392b1e:1.1.1",
-    "age": "age=commit:e43dc1a12b78fba4acef9835b2b10379b8d243b4",
     "psql_bm25s": "psql_bm25s=commit:d1c1db7e6c2a92c2a909e97c51cf2f45c0da808b",
     "timescaledb": "timescaledb=sha256:f0a940720bb5b0b635dae4d8aeceb13e83b196b8aab8717876af0f45efa47ab6:2.27.1",
     "pg_cron": "pg_cron=commit:465b38c737f584d520229f5a1d69d1d44649e4e5:v1.6.7",
@@ -131,7 +130,7 @@ def _executable(path: Path, output: str) -> None:
     path.chmod(0o755)
 
 
-def _prefix(tmp_path: Path, *, major: int = 18) -> Path:
+def _prefix(tmp_path: Path, *, major: int = 19) -> Path:
     prefix = tmp_path / "prefix"
     _executable(prefix / "bin" / "postgres", f"postgres (PostgreSQL) {major}.4")
     pg_config = prefix / "bin" / "pg_config"
@@ -171,8 +170,8 @@ def _generate(
         str(GENERATOR),
         "--install-prefix", str(prefix),
         "--output", str(output),
-        "--postgres-version", "18.4",
-        "--postgres-ref", "REL_18_4",
+        "--postgres-version", "19.4",
+        "--postgres-ref", "REL_19_4",
         "--postgres-commit", "f5cc81719e6da4cbdb1f797c48b693e91018153a",
         "--configure-flags", "--without-readline --without-icu",
         "--requested", requested,
@@ -198,10 +197,10 @@ def test_schema_v1_metadata_loads(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     metadata = load_bundle_metadata(output)
     assert metadata is not None
-    assert metadata.postgres_major == 18
-    assert metadata.postgres_version == "18.4"
+    assert metadata.postgres_major == 19
+    assert metadata.postgres_version == "19.4"
     assert metadata.extensions["pgvector"].built is True
-    assert metadata.extensions["pgvector"].built_for_postgres_major == 18
+    assert metadata.extensions["pgvector"].built_for_postgres_major == 19
     assert metadata.extensions["pgvector"].update_sql == ()
     assert metadata.extensions["pgvector"].has_library is True
     assert metadata.extensions["pgmq"].has_library is False
@@ -557,8 +556,8 @@ def test_binary_exact_version_mismatch_fails_validation(tmp_path: Path) -> None:
     assert _generate(prefix, output).returncode == 0
     metadata = load_bundle_metadata(output)
     assert metadata is not None
-    _executable(prefix / "bin" / "postgres", "postgres (PostgreSQL) 18.5")
-    with pytest.raises(BundledPostgresMetadataError, match="exact version 18.4"):
+    _executable(prefix / "bin" / "postgres", "postgres (PostgreSQL) 19.5")
+    with pytest.raises(BundledPostgresMetadataError, match="exact version 19.4"):
         validate_bundled_binaries(metadata, bin_path=prefix / "bin")
 
 
@@ -633,14 +632,14 @@ def test_binary_validation_cache_includes_metadata_identity(tmp_path: Path) -> N
 
     second_output = prefix / "changed-bundle-metadata.json"
     payload = json.loads(first_output.read_text())
-    payload["postgres"]["version"] = "18.5"
-    payload["postgres"]["binary_version"] = "postgres (PostgreSQL) 18.5"
-    payload["postgres"]["pg_config_version"] = "PostgreSQL 18.5"
+    payload["postgres"]["version"] = "19.5"
+    payload["postgres"]["binary_version"] = "postgres (PostgreSQL) 19.5"
+    payload["postgres"]["pg_config_version"] = "PostgreSQL 19.5"
     second_output.write_text(json.dumps(payload))
     second = load_bundle_metadata(second_output)
     assert second is not None
 
-    with pytest.raises(BundledPostgresMetadataError, match="exact version 18.5"):
+    with pytest.raises(BundledPostgresMetadataError, match="exact version 19.5"):
         validate_bundled_binaries(second, bin_path=prefix / "bin")
 
 

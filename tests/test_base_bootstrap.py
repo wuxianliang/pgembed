@@ -122,7 +122,7 @@ def test_bootstrap_creates_the_base_extension_set(tmp_path):
     assert "vchord" in server.running_preload_libraries()
 
     installed = server.psql("SELECT extname FROM pg_extension ORDER BY 1;")
-    for create_name in ("vector", "vchord", "stannum", "typesafe", "pgmq", "ltree"):
+    for create_name in ("vector", "vchord", "typesafe", "pgmq", "ltree"):
         assert create_name in installed, f"{create_name} missing from {installed}"
 
 

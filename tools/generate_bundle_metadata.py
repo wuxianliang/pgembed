@@ -17,8 +17,8 @@ import tempfile
 from typing import Any
 
 SCHEMA_VERSION = 1
-BUNDLE_RECIPE = "pgembed-postgresql-18-bundle-v2"
-PG_MAJOR = 18
+PG_MAJOR = 19
+BUNDLE_RECIPE = f"pgembed-postgresql-{PG_MAJOR}-bundle-v2"
 PUBLIC_METADATA_MODE = 0o644
 COMMIT_IDENTITY = re.compile(r"^[0-9a-f]{40}$")
 SHA256_IDENTITY = re.compile(r"^[0-9a-f]{64}$")
@@ -31,7 +31,6 @@ AUXILIARY_LOCK_NAMES = {"libfq", "libtommath", "firebird-client", "tigerfs", "os
 EXTENSIONS: dict[str, dict[str, Any]] = {
     "pgvector": dict(stem="vector", create_name="vector", preload_name=None, requires_preload=False),
     "vectorchord": dict(stem="vchord", create_name="vchord", preload_name="vchord", requires_preload=True),
-    "age": dict(stem="age", create_name="age", preload_name=None, requires_preload=False),
     "psql_bm25s": dict(stem="psql_bm25s", create_name="psql_bm25s", preload_name=None, requires_preload=False),
     "timescaledb": dict(stem="timescaledb", create_name="timescaledb", preload_name="timescaledb", requires_preload=True),
     "pg_cron": dict(stem="pg_cron", create_name="pg_cron", preload_name="pg_cron", requires_preload=True),
@@ -788,7 +787,6 @@ def source_locks_from_stamp(stamp: dict[str, str]) -> list[str]:
         "provsql",
     }
     commit_only = {
-        "age",
         "psql_bm25s",
         "plsh",
         "gnomon",
@@ -848,7 +846,7 @@ def reconstruct_pg_typesafe(doc: dict, prefix: Path, sha: str) -> dict:
     ext = doc["extensions"].setdefault("pg_typesafe", {})
     ext.update({
         "requested": True, "built": True, "skipped": False, "skip_reason": None,
-        "built_for_postgres_major": 18,
+        "built_for_postgres_major": PG_MAJOR,
         "create_name": "typesafe", "preload_name": None,
         "requires_preload": False, "has_library": True,
         "version": version, "source_commit": None,

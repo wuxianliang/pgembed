@@ -61,7 +61,7 @@ def test_release_platform_and_architecture() -> None:
         raise AssertionError(f"unsupported release platform: {sys.platform}/{machine}")
 
 
-def test_bundled_postgres_and_pg_config_match_pg18_metadata() -> None:
+def test_bundled_postgres_and_pg_config_match_pg19_metadata() -> None:
     metadata = require_bundle_metadata()
     postgres = subprocess.run(
         [str(pgembed.POSTGRES_BIN_PATH / "postgres"), "--version"],
@@ -77,10 +77,10 @@ def test_bundled_postgres_and_pg_config_match_pg18_metadata() -> None:
         text=True,
         timeout=10,
     ).stdout
-    assert metadata.postgres_major == pgembed.BUNDLED_PG_MAJOR == 18
-    assert metadata.postgres_version == pgembed.BUNDLED_POSTGRES_VERSION == "18.7"
-    assert re.search(r"PostgreSQL\)?\s+18(?:\.|\b)", postgres)
-    assert re.search(r"PostgreSQL\s+18(?:\.|\b)", pg_config)
+    assert metadata.postgres_major == pgembed.BUNDLED_PG_MAJOR == 19
+    assert metadata.postgres_version == pgembed.BUNDLED_POSTGRES_VERSION == "19.0"
+    assert re.search(r"PostgreSQL\)?\s+19(?:\.|\b)", postgres)
+    assert re.search(r"PostgreSQL\s+19(?:\.|\b)", pg_config)
 
 
 def test_release_bundle_contains_complete_attested_extension_set() -> None:
@@ -88,7 +88,6 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     expected = {
         "pgvector",
         "vectorchord",
-        "age",
         "psql_bm25s",
         "timescaledb",
         "pg_cron",
@@ -103,7 +102,6 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
         "gnomon_c",
         "pg_jsonschema",
         "pg_typesafe",
-        "stannum",
         "kyber",
         "pggql",
         "uuid-ossp",
@@ -121,7 +119,7 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     for name in sorted(expected):
         extension = metadata.extensions[name]
         assert extension.requested and extension.built and not extension.skipped
-        assert extension.built_for_postgres_major == 18
+        assert extension.built_for_postgres_major == 19
         assert extension.source_commit or extension.source_sha256
         assert pgembed.has_extension(name)
         assert extension.control is not None
@@ -214,20 +212,7 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     library_path = bundle_root / typesafe.library
     assert library_path.is_file(), f"typesafe library is missing: {library_path}"
 
-    stannum = metadata.extensions["stannum"]
-    assert stannum.requires_preload is False
-    assert stannum.preload_name is None
-    assert stannum.create_name == "stannum"
-    expected = makefile_pin("STANNUM_VERSION")
-    assert stannum.version == expected, (
-        f"stannum ships {stannum.version}, the Makefile declares {expected}: "
-        "update STANNUM_VERSION when the pinned repository ships a release"
-    )
-    assert stannum.has_library is True
-    assert stannum.library is not None
-    assert stannum.source_commit == makefile_pin("STANNUM_COMMIT")
-    stannum_library_path = bundle_root / stannum.library
-    assert stannum_library_path.is_file(), f"stannum library is missing: {stannum_library_path}"
+    assert "stannum" not in metadata.extensions
 
     kyber = metadata.extensions["kyber"]
     assert kyber.requires_preload is False
