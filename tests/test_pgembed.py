@@ -1249,7 +1249,8 @@ RELEASE_PRELOAD_NAMES = (
 def _require_full_release_metadata():
     metadata = require_bundle_metadata()
     assert metadata.postgres_major == 19
-    assert set(metadata.extensions) == set(RELEASE_EXTENSION_ORDER)
+    requested = {name for name, extension in metadata.extensions.items() if extension.requested}
+    assert requested == set(RELEASE_EXTENSION_ORDER)
     for name in RELEASE_EXTENSION_ORDER:
         extension = metadata.extensions[name]
         assert extension.requested, f"release extension was not requested: {name}"

@@ -107,7 +107,8 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
         "uuid-ossp",
         "provsql",
     }
-    assert set(metadata.extensions) == expected
+    requested = {name for name, extension in metadata.extensions.items() if extension.requested}
+    assert requested == expected
     assert "pg_textsearch" not in metadata.extensions
 
     bundle_root = Path(pgembed.POSTGRES_BIN_PATH).parent
@@ -186,7 +187,7 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     assert jsonschema.create_name == "pg_jsonschema"
     assert jsonschema.version == "0.3.4"
     assert jsonschema.has_library is True
-    assert jsonschema.source_commit == "d08e4dea14549858b54791d6da4f606dc58a512e"
+    assert jsonschema.source_commit == makefile_pin("PG_JSONSCHEMA_COMMIT")
 
     typesafe = metadata.extensions["pg_typesafe"]
     assert typesafe.requires_preload is False
@@ -212,7 +213,7 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     library_path = bundle_root / typesafe.library
     assert library_path.is_file(), f"typesafe library is missing: {library_path}"
 
-    assert "stannum" not in metadata.extensions
+    assert not metadata.extensions["stannum"].requested
 
     kyber = metadata.extensions["kyber"]
     assert kyber.requires_preload is False
@@ -287,7 +288,7 @@ def test_installed_wheel_rejects_pg17_pgdata_without_mutation(tmp_path: Path) ->
 
     with pytest.raises(
         pgembed.PostgresDataDirectoryVersionError,
-        match=r"major 17.*requires major 18",
+        match=r"major 17.*requires major 19",
     ):
         pgembed.get_server(pgdata)
 
