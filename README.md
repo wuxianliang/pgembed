@@ -1,7 +1,7 @@
 ![Python Version](https://img.shields.io/badge/python-3.12%2C%203.13%2C%203.14-blue)
 ![Postgres Version](https://img.shields.io/badge/PostgreSQL-18.4-blue)
 
-> **PostgreSQL 18 release candidate:** `0.3.0rc2` continues the PG18 channel (adds firebird_fdw and pgmq). Test migrations before production use. Wheels are published for CPython **3.12, 3.13, and 3.14** on macOS arm64 (deployment target **26.0**) and Linux x86_64/aarch64. Python 3.10/3.11 artifacts stop because the project requires Python >=3.12.
+> **PostgreSQL 18 release candidate:** `0.3.0rc3` continues the PG18 channel, now including the bundled search, history, live-query, queue, and FDW extension set. Test migrations before production use. Wheels are published for CPython **3.12, 3.13, and 3.14** on macOS arm64 (deployment target **26.0**) and Linux x86_64/aarch64. Python 3.10/3.11 artifacts stop because the project requires Python >=3.12.
 >
 > **PG17 data directories do not start in the PG18 bundle.** pgembed reads `PG_VERSION` before creating files, changing permissions, writing configuration, or starting a process. A PG17 directory raises `PostgresDataDirectoryVersionError` and is left untouched. Follow [the PostgreSQL 17 to 18 migration guide](docs/migrations/postgresql-17-to-18.md); do not point the PG18 wheel at your only copy of PG17 data.
 
