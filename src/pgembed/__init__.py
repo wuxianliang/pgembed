@@ -63,6 +63,7 @@ EXTENSION_PACKAGES = {
     "pg_typesafe": None,
     "stannum": "pgembed_stannum",
     "kyber": None,
+    "pggql": None,
     "uuid-ossp": None,
     "provsql": None,
 }
@@ -70,6 +71,7 @@ EXTENSION_PACKAGES = {
 EXTENSION_ARTIFACT_STEMS = {
     "pgvector": "vector",
     "vectorchord": "vchord",
+    "pggql": "pg_gql",
 }
 
 EXTENSION_SO_FILES = {
@@ -92,6 +94,7 @@ EXTENSION_SO_FILES = {
     "pg_typesafe": ("typesafe.dylib", "typesafe.so", "typesafe.dll"),
     "stannum": ("stannum.dylib", "stannum.so", "stannum.dll"),
     "kyber": ("kyber.dylib", "kyber.so", "kyber.dll"),
+    "pggql": ("pg_gql.dylib", "pg_gql.so", "pg_gql.dll"),
     "uuid-ossp": ("uuid-ossp.dylib", "uuid-ossp.so", "uuid-ossp.dll"),
     "provsql": ("provsql.dylib", "provsql.so", "provsql.dll"),
 }
@@ -282,6 +285,7 @@ def get_extension_create_name(name: str) -> str:
         "pg_typesafe": "typesafe",
         "stannum": "stannum",
         "kyber": "kyber",
+        "pggql": "pg_gql",
         "uuid-ossp": "uuid-ossp",
         "provsql": "provsql",
     }.get(name, name)
@@ -312,6 +316,7 @@ _detect_extensions()
 from .postgres_server import PostgresServer, default_pgdata, get_server
 from .base import (
     BASE_PROFILE,
+    PGGQL_KYBER_PROFILE,
     PROFILES,
     BootstrapReport,
     ExtensionProfile,

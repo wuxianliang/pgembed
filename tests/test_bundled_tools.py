@@ -78,7 +78,7 @@ def test_bundled_postgres_and_pg_config_match_pg18_metadata() -> None:
         timeout=10,
     ).stdout
     assert metadata.postgres_major == pgembed.BUNDLED_PG_MAJOR == 18
-    assert metadata.postgres_version == pgembed.BUNDLED_POSTGRES_VERSION == "18.4"
+    assert metadata.postgres_version == pgembed.BUNDLED_POSTGRES_VERSION == "18.7"
     assert re.search(r"PostgreSQL\)?\s+18(?:\.|\b)", postgres)
     assert re.search(r"PostgreSQL\s+18(?:\.|\b)", pg_config)
 
@@ -105,6 +105,7 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
         "pg_typesafe",
         "stannum",
         "kyber",
+        "pggql",
         "uuid-ossp",
         "provsql",
     }
@@ -238,6 +239,17 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     assert kyber.source_commit == makefile_pin("KYBER_COMMIT")
     kyber_library_path = bundle_root / kyber.library
     assert kyber_library_path.is_file(), f"kyber library is missing: {kyber_library_path}"
+
+    pggql = metadata.extensions["pggql"]
+    assert pggql.requires_preload is False
+    assert pggql.preload_name is None
+    assert pggql.create_name == "pg_gql"
+    assert pggql.version == makefile_pin("PGGQL_VERSION")
+    assert pggql.has_library is True
+    assert pggql.library is not None
+    assert pggql.source_commit == makefile_pin("PGGQL_COMMIT")
+    pggql_library_path = bundle_root / pggql.library
+    assert pggql_library_path.is_file(), f"pggql library is missing: {pggql_library_path}"
 
     uuid_ossp = metadata.extensions["uuid-ossp"]
     assert uuid_ossp.requires_preload is False

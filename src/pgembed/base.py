@@ -115,10 +115,28 @@ KYBER_PROFILE = ExtensionProfile(
     ),
 )
 
+# pggql graphs and Kyber live queries in one cluster. pggql's native graph
+# tables store logical-decodable tuples while wal_level is logical, so Kyber
+# sees graph INSERT/UPDATE/DELETE like any heap change. pggql itself is not
+# preloaded: it needs no hooks at start and checks the exact server minor.
+PGGQL_KYBER_PROFILE = ExtensionProfile(
+    name="pggql_kyber",
+    extensions=("pggql", "kyber"),
+    preload=("kyber",),
+    settings={
+        "wal_level": "logical",
+    },
+    description=(
+        "ISO GQL property graphs (pggql) with live queries over graph and "
+        "relational data (kyber), with logical WAL and the kyber preload"
+    ),
+)
+
 PROFILES: dict[str, ExtensionProfile] = {
     BASE_PROFILE.name: BASE_PROFILE,
     GNOMON_PROFILE.name: GNOMON_PROFILE,
     KYBER_PROFILE.name: KYBER_PROFILE,
+    PGGQL_KYBER_PROFILE.name: PGGQL_KYBER_PROFILE,
 }
 
 
@@ -213,7 +231,8 @@ def bootstrap(
             per-user path created on demand.
         profile: Named extension set: ``"base"`` (vectors, search, queues),
             ``"gnomon"`` (history, branches, merges, and the C heartbeat module),
-            or ``"kyber"`` (live queries with logical WAL).
+            ``"kyber"`` (live queries with logical WAL), or ``"pggql_kyber"``
+            (GQL graphs plus live queries with logical WAL).
         extensions: Override the profile's extension list.
         preload: Override the profile's ``shared_preload_libraries``. Passing
             ``()`` starts with no preload, which makes extensions that require

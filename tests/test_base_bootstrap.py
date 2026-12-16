@@ -81,6 +81,16 @@ def test_kyber_profile_is_registered():
     assert KYBER_PROFILE.settings["wal_level"] == "logical"
 
 
+def test_pggql_kyber_profile_is_registered():
+    from pgembed.base import PGGQL_KYBER_PROFILE
+
+    assert PROFILES["pggql_kyber"] is PGGQL_KYBER_PROFILE
+    assert PGGQL_KYBER_PROFILE.extensions == ("pggql", "kyber")
+    # Only kyber is preloaded: pggql checks the exact server minor at load.
+    assert PGGQL_KYBER_PROFILE.preload == ("kyber",)
+    assert PGGQL_KYBER_PROFILE.settings["wal_level"] == "logical"
+
+
 def test_base_profile_steers_jev_at_the_gateway():
     """The provider is configuration; the pinned extension source stays untouched."""
     from pgembed.base import DEFAULT_JEV_ENDPOINT, DEFAULT_JEV_MODEL
@@ -146,6 +156,23 @@ def test_bootstrap_creates_the_kyber_extension_set(tmp_path):
     assert server._psql_scalar(
         "SELECT extversion FROM pg_extension WHERE extname = 'kyber'"
     ) == "0.1.1"
+
+
+@integration
+def test_bootstrap_creates_the_pggql_kyber_extension_set(tmp_path):
+    for name in ("pggql", "kyber"):
+        if not pgembed.has_extension(name):
+            pytest.skip(f"{name} is not installed in this build")
+    server = bootstrap(tmp_path / "data", profile="pggql_kyber", cleanup_mode="delete")
+    report = server.bootstrap_report
+
+    assert report.ok, report.summary()
+    assert server.running_preload_libraries() == frozenset({"kyber"})
+    assert server._psql_scalar("SHOW wal_level") == "logical"
+    assert server._psql_scalar(
+        "SELECT string_agg(extname, ',' ORDER BY extname) FROM pg_extension "
+        "WHERE extname IN ('kyber', 'pg_gql')"
+    ) == "kyber,pg_gql"
 
 
 @integration
