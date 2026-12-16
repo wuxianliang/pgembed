@@ -396,7 +396,7 @@ KYBER_SOURCE_VERIFIED := $(KYBER_DIR)/.pgembed-source-verified
 # commit whose native AMs write logical-decodable tuples at wal_level=logical,
 # so graph writes and Kyber live queries can share one cluster. It links ICU
 # the same way psql_bm25s does.
-PGGQL_COMMIT := e4b9ae9d6f637529b4d2806ac57839bf956a3fee
+PGGQL_COMMIT := ddc189ce919d101278e21a9d95dc6228fcf52ddf
 PGGQL_VERSION := 1.0.0
 PGGQL_REPO := https://github.com/wuxianliang/pggql.git
 PGGQL_DIR := pggql-$(PGGQL_COMMIT)
