@@ -109,7 +109,7 @@ jobs:
           for path in (Path('pgbuild'), Path('src/pgembed/pginstall')):
               if path.name == 'pgbuild':
                   for child in path.iterdir():
-                      if child.name != 'Makefile':
+                      if child.name not in ('Makefile', 'patches'):
                           shutil.rmtree(child, ignore_errors=True) if child.is_dir() else child.unlink(missing_ok=True)
               else:
                   shutil.rmtree(path, ignore_errors=True)
