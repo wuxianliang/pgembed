@@ -387,7 +387,10 @@ cluster: Kyber sees graph `INSERT`, `SET` and `DELETE` like any other committed
 row change, including large (TOASTed) properties.
 
 ```python
-with pgembed.bootstrap(profile="pggql_kyber", cleanup_mode="delete") as server:
+import tempfile
+
+# A fresh directory: "delete" cleanup must never point at an existing cluster.
+with pgembed.bootstrap(tempfile.mkdtemp(), profile="pggql_kyber", cleanup_mode="delete") as server:
     server.psql("SELECT gql.execute_ddl('CREATE PROPERTY GRAPH social ANY');")
     # Subscribe with kyber.subscribe() to any SELECT over gql.query(...) or the
     # graph's tables, then write with gql.execute(...): kyber.next() returns
