@@ -138,7 +138,7 @@ def test_built_wheel_carries_the_staged_artifacts_and_helpers_find_them(
         " share = m.get_extension_share_path();"
         " assert lib is not None and lib.name == 'stannum.dylib', lib;"
         " assert share is not None and (share / 'stannum.control').is_file();"
-        " assert m.BUILT_FOR_POSTGRES_MAJOR == 18;"
+        " assert m.BUILT_FOR_POSTGRES_MAJOR == 19;"
         " print(m.__version__)"
     )
     environment = dict(os.environ)

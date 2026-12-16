@@ -209,7 +209,7 @@ def test_source_lock_and_toolchain_are_recorded(tmp_path: Path) -> None:
     # natively; a resurrected patch line would mean the pin moved back upstream.
     assert "pg_typesafe_patch=" not in text
     assert f"stannum={makefile_pin('STANNUM_COMMIT')}" in text
-    assert "stannum_pgrx=0.19.1" in text
+    assert f"stannum_pgrx={makefile_pin('STANNUM_PGRX_VERSION')}" in text
     assert f"kyber={makefile_pin('KYBER_COMMIT')}" in text
     assert f"kyber_version={makefile_pin('KYBER_VERSION')}" in text
     assert f"pggql={makefile_pin('PGGQL_COMMIT')}" in text

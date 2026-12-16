@@ -1,7 +1,7 @@
 ![Python Version](https://img.shields.io/badge/python-3.12%2C%203.13%2C%203.14-blue)
 ![Postgres Version](https://img.shields.io/badge/PostgreSQL-19.0-blue)
 
-> **PostgreSQL 19 branch (`pg19`):** bundles PostgreSQL 19.0 with the search, history, live-query, graph, queue, and FDW extension set. Apache AGE is no longer bundled (use pggql for graphs), and stannum is out of this bundle until it has a PostgreSQL 19 build. Test migrations before production use. Wheels are published for CPython **3.12, 3.13, and 3.14** on macOS arm64 (deployment target **26.0**) and Linux x86_64/aarch64. Python 3.10/3.11 artifacts stop because the project requires Python >=3.12.
+> **PostgreSQL 19 branch (`pg19`):** bundles PostgreSQL 19.0 with the search, history, live-query, graph, queue, and FDW extension set. Apache AGE is no longer bundled (use pggql for graphs); stannum comes from its pg19 branch. Test migrations before production use. Wheels are published for CPython **3.12, 3.13, and 3.14** on macOS arm64 (deployment target **26.0**) and Linux x86_64/aarch64. Python 3.10/3.11 artifacts stop because the project requires Python >=3.12.
 >
 > **PG17 data directories do not start in the PG18 bundle.** pgembed reads `PG_VERSION` before creating files, changing permissions, writing configuration, or starting a process. A PG17 directory raises `PostgresDataDirectoryVersionError` and is left untouched. Follow [the PostgreSQL 17 to 18 migration guide](docs/migrations/postgresql-17-to-18.md); do not point the PG18 wheel at your only copy of PG17 data.
 
@@ -42,7 +42,7 @@ Think of it like SQLite, but with the power of PostgreSQL. Just `pip install pge
 - **Validation & tests**: Includes [pg_jsonschema](https://github.com/supabase/pg_jsonschema) for JSON Schema checks on `json`/`jsonb`, and [pgTAP](https://pgtap.org/) for SQL-level TAP tests
 - **AI classification**: Includes [pg_typesafe](https://github.com/giuliosmall/pg_typesafe) **0.1.0** to call TypeSafe AI (Jev) from SQL. Keeps the `typesafe_*` text classifiers and adds native `jev_*` row predicates (pg-jev **0.2.0** API: `WHERE jev(tbl, '…')`, `jev_choice`, `jev_score`, …). Requires libcurl.
 - **Provenance & uncertainty**: Includes [ProvSQL](https://github.com/PierreSenellart/provsql) for semiring provenance (`why`/`how`/`where`), probabilities, and Shapley/Banzhaf attribution. Requires `shared_preload_libraries=["provsql"]`.
-- **Indexed search engine**: Includes [stannum](https://github.com/wuxianliang/stannum) (our fork of TeamSpringbird/stannum, a fork of PlanetScale Lead; carries the `jieba` word-level Chinese tokenizer) for BM25 search with Boolean/phrase/proximity TINQL queries, highlighting, and `stannum` access-method indexes (Rust/pgrx; development software; not in the PostgreSQL 19 bundle yet)
+- **Indexed search engine**: Includes [stannum](https://github.com/wuxianliang/stannum) (our fork of TeamSpringbird/stannum, a fork of PlanetScale Lead; carries the `jieba` word-level Chinese tokenizer) for BM25 search with Boolean/phrase/proximity TINQL queries, highlighting, and `stannum` access-method indexes (Rust/pgrx; development software)
 - **Live queries**: Includes [Kyber](https://github.com/reylosql/kyber), an in-database reactivity engine that makes ordinary `SELECT` queries live and pushes row-level edits after relevant commits. Use the opt-in `kyber` profile: the profile sets `wal_level = logical`, and preloading Kyber enables its low-latency/background-worker features
 - **History & branches**: Includes [gnomon](https://github.com/bitsinfra/gnomon) for version history, time travel, branches, diff, three-way merges and undo inside PostgreSQL, plus its optional C module (`gnomon_c`) for statement routing, real row locks and a heartbeat worker
 - **PostgreSQL contrib**: `pg_stat_statements`, `pg_trgm`, `unaccent`, `pgcrypto`, `ltree`, `hstore`, and `postgres_fdw` are installed with the server so `CREATE EXTENSION` works without extra packages
@@ -63,7 +63,7 @@ extensions. It returns a normal `pgembed.PostgresServer`; `db.bootstrap_report`
 records what was created, skipped (not in this wheel), or failed, and
 `bootstrap(strict=True)` raises instead of recording a failure.
 
-The `base` profile creates `vector`, `vchord`, `typesafe`, `pgmq`,
+The `base` profile creates `vector`, `vchord`, `stannum`, `typesafe`, `pgmq`,
 `pg_jsonschema`, `ltree`, `pg_trgm`, and `pgcrypto`, and preloads `vchord` and
 `pg_stat_statements`. Order matters: PostgreSQL refuses `CREATE EXTENSION vchord`
 unless the postmaster already loaded `vchord`, so the preload has to be in place
@@ -197,7 +197,7 @@ pgembed bundles a curated set of PostgreSQL extensions, built specifically for P
 | [gnomon C module](https://github.com/bitsinfra/gnomon/blob/main/src/c/README.md) | `gnomon_c` | `gnomon_c` | `gnomon_c` | optional: statement routing (`SET gnomon.branch`), real row locks, point reads, and the heartbeat worker. `requires = 'gnomon'`. |
 | [pg_jsonschema](https://github.com/supabase/pg_jsonschema) | `pg_jsonschema` | `pg_jsonschema` | — | JSON Schema validation (Rust/pgrx) |
 | [pg_typesafe](https://github.com/giuliosmall/pg_typesafe) | `typesafe` | `pg_typesafe` | — | **0.1.0**: `typesafe_*` classifiers plus native `jev_*` row predicates (pg-jev 0.2.0). `bootstrap()` defaults the native family to api.tu-zi.com/jev-1.14; TypeSafe or OpenRouter also work via GUCs. `\dx` comment: *TypeSafe AI client and native Jev row predicates*. Requires libcurl. |
-| [stannum](https://github.com/wuxianliang/stannum) | `stannum` | `stannum` | — | BM25 search engine with TINQL Boolean/phrase queries, highlighting, and exact counts under concurrent writes (Rust/pgrx; development software; our fork of TeamSpringbird/stannum with the `jieba` tokenizer; not in the PostgreSQL 19 bundle yet) |
+| [stannum](https://github.com/wuxianliang/stannum) | `stannum` | `stannum` | — | BM25 search engine with TINQL Boolean/phrase queries, highlighting, and exact counts under concurrent writes (Rust/pgrx; development software; our fork of TeamSpringbird/stannum with the `jieba` tokenizer) |
 | [uuid-ossp](https://www.postgresql.org/docs/18/uuid-ossp.html) | `uuid-ossp` | `uuid-ossp` | — | PostgreSQL contrib UUID generators; required by ProvSQL (OSSP UUID linked statically) |
 | [ProvSQL](https://github.com/PierreSenellart/provsql) | `provsql` | `provsql` | `provsql` | semiring provenance: `why`/`how`/`where`, probabilities, Shapley/Banzhaf; uses `uuid-ossp` |
 
@@ -212,7 +212,7 @@ import pgembed
 
 # Check which extensions are available
 print(pgembed.list_extensions())
-# {'pgvector': True, 'vectorchord': True, 'psql_bm25s': True, 'timescaledb': True, 'pg_cron': True, 'pg_net': True, 'pgsql_http': True, 'plsh': True, 'firebird_fdw': True, 'pgmq': True, 'pg_partman': True, 'pgtap': True, 'gnomon': True, 'gnomon_c': True, 'pg_jsonschema': True, 'pg_typesafe': True, 'kyber': True, 'pggql': True, 'uuid-ossp': True, 'provsql': True}
+# {'pgvector': True, 'vectorchord': True, 'psql_bm25s': True, 'timescaledb': True, 'pg_cron': True, 'pg_net': True, 'pgsql_http': True, 'plsh': True, 'firebird_fdw': True, 'pgmq': True, 'pg_partman': True, 'pgtap': True, 'gnomon': True, 'gnomon_c': True, 'pg_jsonschema': True, 'pg_typesafe': True, 'stannum': True, 'kyber': True, 'pggql': True, 'uuid-ossp': True, 'provsql': True}
 
 # Check if a specific extension is available, then create it
 if pgembed.has_extension('vectorchord'):
@@ -704,7 +704,7 @@ make pg_typesafe
 # Install the local sibling 0.1.0 + native jev into src/pgembed/pginstall instead:
 #   bash ../pg_typesafe/scripts/install-into-pgembed.sh
 
-# Build only stannum (Rust/pgrx search engine; not in the PostgreSQL 19 default set)
+# Build only stannum (Rust/pgrx search engine)
 make stannum
 
 # Build only kyber (C/PGXS live-query engine)
@@ -714,7 +714,7 @@ make kyber
 make pggql
 
 # Build specific combination
-make EXTENSIONS="pgvector vectorchord timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe kyber pggql uuid-ossp provsql" all
+make EXTENSIONS="pgvector vectorchord timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber pggql uuid-ossp provsql" all
 ```
 
 ## History
@@ -723,4 +723,4 @@ pgembed is a fork of [pgserver](https://github.com/orm011/pgserver), which was i
 
 - Bundled Darwin/Linux releases for macOS arm64 and Linux x86_64/aarch64
 - Robust process management and cleanup
-- Built-in pgvector, VectorChord, psql_bm25s, TimescaleDB, pg_cron, pg_net, firebird_fdw, pgmq, pg_partman, pgTAP, gnomon, pg_jsonschema, pg_typesafe, Kyber, pggql, uuid-ossp, and ProvSQL extensions
+- Built-in pgvector, VectorChord, psql_bm25s, TimescaleDB, pg_cron, pg_net, firebird_fdw, pgmq, pg_partman, pgTAP, gnomon, pg_jsonschema, pg_typesafe, stannum, Kyber, pggql, uuid-ossp, and ProvSQL extensions

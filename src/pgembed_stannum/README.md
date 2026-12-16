@@ -32,5 +32,5 @@ package only when you need the extension's artifacts to travel with the
 Python dependency (standalone builds), or when importing the data-path API
 outside a pgembed bundle.
 
-Requires PostgreSQL 18 (the package attests `BUILT_FOR_POSTGRES_MAJOR = 18`).
+Requires PostgreSQL 19 (the package attests `BUILT_FOR_POSTGRES_MAJOR = 19`).
 Optional extras: `pgembed-stannum[langchain]`, `pgembed-stannum[llama-index]`.

@@ -39,7 +39,7 @@ def test_standalone_helpers_never_fall_back_to_bundled_artifacts(
     )
     monkeypatch.setitem(sys.modules, "pgembed", fake_pgembed)
 
-    assert module.BUILT_FOR_POSTGRES_MAJOR == 18
+    assert module.BUILT_FOR_POSTGRES_MAJOR == 19
     assert module.get_extension_path() is None
     assert module.get_extension_share_path() is None
 

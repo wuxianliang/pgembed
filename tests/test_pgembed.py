@@ -1223,6 +1223,7 @@ RELEASE_EXTENSION_ORDER = (
     "gnomon_c",
     "pg_jsonschema",
     "pg_typesafe",
+    "stannum",
     "kyber",
     "pggql",
     "uuid-ossp",

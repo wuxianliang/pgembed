@@ -46,7 +46,7 @@ RUST_EXTENSIONS_SUPPORTED := $(if $(filter 1,$(IS_MUSL)),0,1)
 BUILD_JOBS ?= $(shell n=$$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4); if [ $$n -gt 8 ]; then echo 8; else echo $$n; fi)
 
 ifeq ($(RUST_EXTENSIONS_SUPPORTED),1)
-EXTENSIONS ?= pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs kyber pggql uuid-ossp provsql
+EXTENSIONS ?= pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum tigerfs kyber pggql uuid-ossp provsql
 else
 EXTENSIONS ?= pgvector psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs kyber pggql uuid-ossp provsql
 endif
@@ -360,9 +360,8 @@ TIGERFS_SELECTED := $(filter tigerfs,$(EXTENSIONS) $(MAKECMDGOALS))
 # which carries the optional jieba tokenizer for word-level Chinese
 # segmentation; never push to the upstream TeamSpringbird repository. The
 # extension crate lives in the postgres/ workspace member, so the build runs
-# there. cargo-pgrx 0.19.1 is installed into the source tree so it does not
-# collide with pg_jsonschema's CLI. stannum is not in the PostgreSQL 19
-# default EXTENSIONS: its pgrx 0.19.1 has no pg19 feature.
+# there. cargo-pgrx is installed into the source tree so it does not collide
+# with pg_jsonschema's CLI. The pin is the fork's pg19 branch (pgrx 0.20.1).
 #
 # This pin is the identity of the stannum release build this bundle ships, so
 # it must name the candidate being measured, never a nearby tree. It is the
@@ -380,12 +379,12 @@ TIGERFS_SELECTED := $(filter tigerfs,$(EXTENSIONS) $(MAKECMDGOALS))
 # line rather than three. Both came from literals that went stale — 0.5.0 was
 # still expected after 0.5.1 shipped, twice in the tests and once in the gate
 # job's own check.
-STANNUM_COMMIT := 3d9e96bd90faa3a22d7bb0c6585c170df3f2e570
+STANNUM_COMMIT := 784f35214ffa59153d4370eb999e4ced428291fe
 STANNUM_VERSION := 0.5.1
 STANNUM_REPO := https://github.com/wuxianliang/stannum.git
 STANNUM_DIR := stannum-$(STANNUM_COMMIT)
 STANNUM_SOURCE_VERIFIED := $(STANNUM_DIR)/.pgembed-source-verified
-STANNUM_PGRX_VERSION := 0.19.1
+STANNUM_PGRX_VERSION := 0.20.1
 STANNUM_PGRX_ROOT := $(STANNUM_DIR)/.pgrx-cli
 STANNUM_PGRX_HOME := $(STANNUM_DIR)/.pgrx-home
 

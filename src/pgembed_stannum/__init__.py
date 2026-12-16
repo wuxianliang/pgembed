@@ -8,7 +8,7 @@ bundled builds).
 
 __version__ = "0.3.0rc3"
 
-BUILT_FOR_POSTGRES_MAJOR = 18
+BUILT_FOR_POSTGRES_MAJOR = 19
 built_for_postgres_major = BUILT_FOR_POSTGRES_MAJOR
 EXTENSION_NAME = "stannum"
 EXTENSION_SO = "stannum.so"

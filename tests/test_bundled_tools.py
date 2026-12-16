@@ -102,6 +102,7 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
         "gnomon_c",
         "pg_jsonschema",
         "pg_typesafe",
+        "stannum",
         "kyber",
         "pggql",
         "uuid-ossp",
@@ -213,7 +214,20 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     library_path = bundle_root / typesafe.library
     assert library_path.is_file(), f"typesafe library is missing: {library_path}"
 
-    assert not metadata.extensions["stannum"].requested
+    stannum = metadata.extensions["stannum"]
+    assert stannum.requires_preload is False
+    assert stannum.preload_name is None
+    assert stannum.create_name == "stannum"
+    expected = makefile_pin("STANNUM_VERSION")
+    assert stannum.version == expected, (
+        f"stannum ships {stannum.version}, the Makefile declares {expected}: "
+        "update STANNUM_VERSION when the pinned repository ships a release"
+    )
+    assert stannum.has_library is True
+    assert stannum.library is not None
+    assert stannum.source_commit == makefile_pin("STANNUM_COMMIT")
+    stannum_library_path = bundle_root / stannum.library
+    assert stannum_library_path.is_file(), f"stannum library is missing: {stannum_library_path}"
 
     kyber = metadata.extensions["kyber"]
     assert kyber.requires_preload is False

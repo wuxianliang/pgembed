@@ -1,6 +1,6 @@
 """The STN4 0.5.0 release gate, measured against the *installed* pgembed wheel.
 
-pgembed ships its PostgreSQL 18 prefix, every bundled extension and a
+pgembed ships its PostgreSQL 19 prefix, every bundled extension and a
 ``build-metadata.json`` *inside* the wheel, so a release gate is answerable
 from a clean environment rather than from a developer's build prefix. These
 tests therefore assert three things about the artifact under test:
@@ -134,8 +134,8 @@ def test_loaded_pgembed_is_the_installed_wheel_bundle() -> None:
 def test_bundle_metadata_names_the_pinned_candidate() -> None:
     # Strict by design: absent metadata is a failed gate, not a skipped one.
     metadata = require_bundle_metadata()
-    assert metadata.postgres_major == 18
-    assert metadata.postgres_version == "18.7"
+    assert metadata.postgres_major == 19
+    assert metadata.postgres_version == "19.0"
 
     stannum = metadata.extensions["stannum"]
     assert stannum.built is True
@@ -147,7 +147,7 @@ def test_bundle_metadata_names_the_pinned_candidate() -> None:
     )
     assert stannum.create_name == "stannum"
     assert stannum.has_library is True
-    assert stannum.built_for_postgres_major == metadata.postgres_major == 18
+    assert stannum.built_for_postgres_major == metadata.postgres_major == 19
     # The candidate identity: the commit the Makefile pins is the commit the
     # shipped library was built from.
     assert stannum.source_commit == makefile_pin("STANNUM_COMMIT")
@@ -170,7 +170,7 @@ def test_live_server_exposes_the_050_release_surface(
 ) -> None:
     pg = release_server
 
-    assert scalar(pg, "SELECT current_setting('server_version_num')::int / 10000") == "18"
+    assert scalar(pg, "SELECT current_setting('server_version_num')::int / 10000") == "19"
     expected = makefile_pin("STANNUM_VERSION")
     extversion = scalar(pg, "SELECT extversion FROM pg_extension WHERE extname = 'stannum';")
     assert extversion == expected, (

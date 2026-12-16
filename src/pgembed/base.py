@@ -45,7 +45,7 @@ BASE_PROFILE = ExtensionProfile(
         # Order matters for the first entry: vchord builds on pgvector's types.
         "pgvector",
         "vectorchord",
-        # stannum is out of the PostgreSQL 19 bundle until it has a pg19 build.
+        "stannum",
         "pg_typesafe",
         "pgmq",
         "pg_jsonschema",
@@ -66,7 +66,7 @@ BASE_PROFILE = ExtensionProfile(
         "jev.model": DEFAULT_JEV_MODEL,
     },
     description=(
-        "vectors (pgvector + VectorChord), native Jev "
+        "vectors (pgvector + VectorChord), BM25 with jieba (stannum), native Jev "
         "decision predicates (typesafe, api.tu-zi.com jev-1.14), queues (pgmq), "
         "JSON Schema, hierarchy (ltree), trigram matching, crypto helpers"
     ),

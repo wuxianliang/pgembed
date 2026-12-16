@@ -84,17 +84,17 @@ jobs:
             os: macos-latest
             arch: arm64
             deployment-target: '26.0' # minos 26.0. This does not claim compatibility with older macOS.
-            extensions: pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe kyber pggql tigerfs uuid-ossp provsql
+            extensions: pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber pggql tigerfs uuid-ossp provsql
           - runner: ubuntu-latest
             os: ubuntu-latest
             arch: x86_64
             deployment-target: ''
-            extensions: pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe kyber pggql tigerfs uuid-ossp provsql
+            extensions: pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber pggql tigerfs uuid-ossp provsql
           - runner: ubuntu-24.04-arm
             os: ubuntu-latest
             arch: aarch64
             deployment-target: ''
-            extensions: pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe kyber pggql tigerfs uuid-ossp provsql
+            extensions: pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber pggql tigerfs uuid-ossp provsql
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -248,9 +248,6 @@ jobs:
 
   build_standalone_wheels:
     name: Build standalone extension wheels on ${{ matrix.os }}-${{ matrix.arch }}
-    # stannum has no PostgreSQL 19 build yet (pgrx 0.19.1 has no pg19 feature);
-    # it is out of the PG19 bundle until its port lands.
-    if: ${{ false }}
     needs: [static_tests, migration_boundary]
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -354,9 +351,6 @@ jobs:
 
   stannum_release_gate:
     name: Stannum release gate on ${{ matrix.os }}-${{ matrix.arch }}
-    # stannum has no PostgreSQL 19 build yet (pgrx 0.19.1 has no pg19 feature);
-    # it is out of the PG19 bundle until its port lands.
-    if: ${{ false }}
     needs: build_wheels
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -580,7 +574,7 @@ jobs:
   publish-to-pypi:
     if: ${{ startsWith(github.ref, 'refs/tags/') }}
     name: Publish PostgreSQL 19 pre-release to PyPI
-    needs: [static_tests, migration_boundary, build_wheels, runtime_integration, tigerfs_mount_macos]
+    needs: [static_tests, migration_boundary, build_wheels, runtime_integration, stannum_release_gate, tigerfs_mount_macos]
     runs-on: ubuntu-latest
     environment:
       name: pypi
