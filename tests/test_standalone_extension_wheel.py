@@ -108,7 +108,7 @@ def test_built_wheel_carries_the_staged_artifacts_and_helpers_find_them(
             in names
         )
         wheel_metadata = archive.read(
-            "pgembed_stannum-0.3.0rc3.dist-info/WHEEL"
+            "pgembed_stannum-0.4.0.dist-info/WHEEL"
         ).decode()
     assert f"Tag: py3-none-{tag}" in wheel_metadata
 
@@ -152,7 +152,7 @@ def test_built_wheel_carries_the_staged_artifacts_and_helpers_find_them(
         text=True,
         env=environment,
     )
-    assert result.stdout.strip() == "0.3.0rc3"
+    assert result.stdout.strip() == "0.4.0"
 
 
 @pytest.mark.skipif(
