@@ -7,12 +7,12 @@
 # package-local pginstall tree before building.
 [project]
 name = "pgembed-stannum"
-version = "0.3.0rc3"
+version = "0.4.0"
 description = "stannum BM25 full-text search extension for pgembed"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "pgembed>=0.3.0rc3,<0.4",
+    "pgembed>=0.4.0,<0.5",
     "psycopg2-binary>=2.9",
 ]
 

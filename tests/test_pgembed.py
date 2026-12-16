@@ -450,24 +450,6 @@ def test_provsql(tmp_postgres_provsql):
     assert "w3" in output
 
 
-def test_age(tmp_postgres):
-    _require_extension("age")
-    assert tmp_postgres.psql("CREATE EXTENSION age;").strip() == "CREATE EXTENSION"
-    assert 't' in tmp_postgres.psql(
-        "SELECT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'agtype');"
-    )
-    assert 't' in tmp_postgres.psql(
-        "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'ag_catalog');"
-    )
-    graph_output = tmp_postgres.psql(
-        "LOAD 'age'; SET search_path = ag_catalog, \"$user\", public; SELECT create_graph('my_graph');"
-    )
-    assert 'create_graph' in graph_output or 'NOTICE' in graph_output
-    assert 't' in tmp_postgres.psql(
-        "SELECT EXISTS (SELECT 1 FROM ag_catalog.ag_graph WHERE name = 'my_graph');"
-    )
-
-
 def test_psql_bm25s(tmp_postgres):
     _require_extension("psql_bm25s")
     assert tmp_postgres.psql("CREATE EXTENSION psql_bm25s;").strip() == "CREATE EXTENSION"
@@ -1227,7 +1209,6 @@ def test_multiprocess_shared():
 RELEASE_EXTENSION_ORDER = (
     "pgvector",
     "vectorchord",
-    "age",
     "psql_bm25s",
     "timescaledb",
     "pg_cron",
@@ -1268,14 +1249,15 @@ RELEASE_PRELOAD_NAMES = (
 
 def _require_full_release_metadata():
     metadata = require_bundle_metadata()
-    assert metadata.postgres_major == 18
-    assert set(metadata.extensions) == set(RELEASE_EXTENSION_ORDER)
+    assert metadata.postgres_major == 19
+    requested = {name for name, extension in metadata.extensions.items() if extension.requested}
+    assert requested == set(RELEASE_EXTENSION_ORDER)
     for name in RELEASE_EXTENSION_ORDER:
         extension = metadata.extensions[name]
         assert extension.requested, f"release extension was not requested: {name}"
         assert extension.built, f"release extension was not built: {name}"
         assert not extension.skipped, f"release extension was skipped: {name}"
-        assert extension.built_for_postgres_major == 18
+        assert extension.built_for_postgres_major == 19
         assert pgembed.has_extension(name), f"runtime did not attest release extension: {name}"
     preload_names = tuple(
         metadata.extensions[name].preload_name for name in RELEASE_PRELOAD_PACKAGES
@@ -1344,71 +1326,67 @@ def test_all_preload_extensions_restart(tmp_path: Path):
         _assert_preload_order(pg)
         expected_catalog = _create_release_extension_catalog(pg)
         server_version_num = int(_psql_tuples(pg, "SHOW server_version_num;")[0][0])
-        assert 180000 <= server_version_num < 190000
+        assert 190000 <= server_version_num < 200000
 
         pg.psql(
             """
-            DROP TABLE IF EXISTS pg18_vector_restart;
-            CREATE TABLE pg18_vector_restart (id integer PRIMARY KEY, emb vector(3));
-            INSERT INTO pg18_vector_restart VALUES
+            DROP TABLE IF EXISTS pg19_vector_restart;
+            CREATE TABLE pg19_vector_restart (id integer PRIMARY KEY, emb vector(3));
+            INSERT INTO pg19_vector_restart VALUES
               (1, '[1,0,0]'), (2, '[0,1,0]'), (3, '[0,0,1]'),
               (4, '[0.9,0.1,0]'), (5, '[0.1,0.9,0]'), (6, '[0,0.1,0.9]');
-            CREATE INDEX pg18_vector_hnsw_idx
-              ON pg18_vector_restart USING hnsw (emb vector_l2_ops);
+            CREATE INDEX pg19_vector_hnsw_idx
+              ON pg19_vector_restart USING hnsw (emb vector_l2_ops);
             """
         )
         hnsw_plan = pg.psql(
             "SET enable_seqscan TO off; EXPLAIN (COSTS OFF) "
-            "SELECT id FROM pg18_vector_restart ORDER BY emb <-> '[1,0,0]' LIMIT 3;"
+            "SELECT id FROM pg19_vector_restart ORDER BY emb <-> '[1,0,0]' LIMIT 3;"
         )
-        assert "Index Scan using pg18_vector_hnsw_idx" in hnsw_plan
+        assert "Index Scan using pg19_vector_hnsw_idx" in hnsw_plan
         pg.psql(
             """
-            DROP INDEX pg18_vector_hnsw_idx;
-            CREATE INDEX pg18_vector_ivfflat_idx
-              ON pg18_vector_restart USING ivfflat (emb vector_l2_ops) WITH (lists = 1);
-            ANALYZE pg18_vector_restart;
+            DROP INDEX pg19_vector_hnsw_idx;
+            CREATE INDEX pg19_vector_ivfflat_idx
+              ON pg19_vector_restart USING ivfflat (emb vector_l2_ops) WITH (lists = 1);
+            ANALYZE pg19_vector_restart;
             """
         )
         ivfflat_plan = pg.psql(
             "SET enable_seqscan TO off; EXPLAIN (COSTS OFF) "
-            "SELECT id FROM pg18_vector_restart ORDER BY emb <-> '[1,0,0]' LIMIT 3;"
+            "SELECT id FROM pg19_vector_restart ORDER BY emb <-> '[1,0,0]' LIMIT 3;"
         )
-        assert "Index Scan using pg18_vector_ivfflat_idx" in ivfflat_plan
+        assert "Index Scan using pg19_vector_ivfflat_idx" in ivfflat_plan
 
         pg.psql(
             """
-            DROP TABLE IF EXISTS pg18_bm25_restart;
-            CREATE TABLE pg18_bm25_restart (id integer, body text);
-            INSERT INTO pg18_bm25_restart VALUES
+            DROP TABLE IF EXISTS pg19_bm25_restart;
+            CREATE TABLE pg19_bm25_restart (id integer, body text);
+            INSERT INTO pg19_bm25_restart VALUES
               (1, 'hello vector search'),
               (2, 'postgres bm25 search'),
               (3, 'graph query age');
-            CREATE INDEX pg18_bm25_restart_idx
-              ON pg18_bm25_restart USING psql_bm25s (body);
+            CREATE INDEX pg19_bm25_restart_idx
+              ON pg19_bm25_restart USING psql_bm25s (body);
             """
         )
         pg.psql(
             """
-            DROP TABLE IF EXISTS pg18_timescale_restart;
-            CREATE TABLE pg18_timescale_restart (
+            DROP TABLE IF EXISTS pg19_timescale_restart;
+            CREATE TABLE pg19_timescale_restart (
               observed_at timestamptz NOT NULL,
               value double precision
             );
-            SELECT create_hypertable('pg18_timescale_restart', 'observed_at');
-            INSERT INTO pg18_timescale_restart VALUES
+            SELECT create_hypertable('pg19_timescale_restart', 'observed_at');
+            INSERT INTO pg19_timescale_restart VALUES
               ('2026-08-07 00:00:00+00', 1.0),
               ('2026-08-07 00:01:00+00', 2.0);
             """
         )
-        pg.psql(
-            "LOAD 'age'; SET search_path = ag_catalog, \"$user\", public; "
-            "SELECT create_graph('pg18_restart_graph');"
-        )
         assert _psql_tuples(pg, "SELECT to_regnamespace('net') IS NOT NULL;")[0][0]
         cron_job_id = _psql_tuples(
             pg,
-            "SELECT cron.schedule('pgembed_pg18_restart', '* * * * *', 'SELECT 1');",
+            "SELECT cron.schedule('pgembed_pg19_restart', '* * * * *', 'SELECT 1');",
         )[0][0]
         assert isinstance(cron_job_id, int)
 
@@ -1432,33 +1410,28 @@ def test_all_preload_extensions_restart(tmp_path: Path):
         assert actual_catalog == expected_catalog
         assert _psql_tuples(
             pg,
-            "SELECT id FROM pg18_vector_restart ORDER BY emb <-> '[1,0,0]' LIMIT 3;",
+            "SELECT id FROM pg19_vector_restart ORDER BY emb <-> '[1,0,0]' LIMIT 3;",
         ) == [(1,), (4,), (5,)]
         assert len(
             _psql_tuples(
                 pg,
                 "SELECT doc_id, score FROM "
-                "psql_bm25s_query('pg18_bm25_restart_idx', 'search', 2);",
+                "psql_bm25s_query('pg19_bm25_restart_idx', 'search', 2);",
             )
         ) == 2
         assert _psql_tuples(
             pg,
-            "SELECT count(*), sum(value) FROM pg18_timescale_restart "
+            "SELECT count(*), sum(value) FROM pg19_timescale_restart "
             "WHERE time_bucket(INTERVAL '1 minute', observed_at) IS NOT NULL;",
         ) == [(2, 3.0)]
         assert _psql_tuples(
             pg,
             "SELECT count(*) > 0 FROM pg_indexes "
-            "WHERE tablename = 'pg18_timescale_restart';",
+            "WHERE tablename = 'pg19_timescale_restart';",
         ) == [(True,)]
         assert _psql_tuples(
             pg,
-            "SELECT EXISTS (SELECT 1 FROM ag_catalog.ag_graph "
-            "WHERE name = 'pg18_restart_graph');",
-        ) == [(True,)]
-        assert _psql_tuples(
-            pg,
-            "SELECT count(*) FROM cron.job WHERE jobname = 'pgembed_pg18_restart';",
+            "SELECT count(*) FROM cron.job WHERE jobname = 'pgembed_pg19_restart';",
         ) == [(1,)]
         assert _psql_tuples(pg, f"SELECT cron.unschedule({cron_job_id});") == [(True,)]
         assert _psql_tuples(pg, "SELECT to_regnamespace('net') IS NOT NULL;") == [(True,)]

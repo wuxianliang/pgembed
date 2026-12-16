@@ -72,7 +72,7 @@ def test_initial_stamp_invalidates_unattested_prefix(tmp_path: Path) -> None:
     build.run()
     assert build.stamp.is_file()
     assert not stale.exists()
-    assert "postgres_major=18" in build.stamp.read_text()
+    assert f"postgres_major={makefile_pin('POSTGRES_MAJOR')}" in build.stamp.read_text()
 
 
 def test_identical_stamp_preserves_mtime_and_complete_prefix(tmp_path: Path) -> None:
@@ -89,8 +89,8 @@ def test_identical_stamp_preserves_mtime_and_complete_prefix(tmp_path: Path) -> 
 @pytest.mark.parametrize(
     ("variable", "value"),
     [
-        ("POSTGRES_VERSION", "18.5"),
-        ("POSTGRES_SRC_REF", "REL_18_5"),
+        ("POSTGRES_VERSION", "19.5"),
+        ("POSTGRES_SRC_REF", "REL_19_5"),
         ("POSTGRES_CONFIGURE_FLAGS", "--without-readline --with-icu"),
         ("EXTENSIONS", "pgvector"),
         ("PSQL_BM25S_ICU_PREFIX", "/fixture/icu"),
@@ -131,14 +131,14 @@ def test_identity_changes_invalidate_prefix(
 
 def test_a_to_b_to_a_uses_one_stable_stamp(tmp_path: Path) -> None:
     build = BundleStamp(tmp_path)
-    build.run(POSTGRES_VERSION="18.4")
+    build.run(POSTGRES_VERSION="19.4")
     a = build.stamp.read_text()
     build.complete_prefix("a")
-    build.run(POSTGRES_VERSION="18.5")
+    build.run(POSTGRES_VERSION="19.5")
     b = build.stamp.read_text()
     assert a != b
     build.complete_prefix("b")
-    build.run(POSTGRES_VERSION="18.4")
+    build.run(POSTGRES_VERSION="19.4")
     assert build.stamp.read_text() == a
     assert not (build.prefix / "bin" / "postgres").exists()
 
@@ -150,7 +150,7 @@ def test_future_timestamps_do_not_defeat_content_invalidation(tmp_path: Path) ->
     future = time.time() + 86400
     os.utime(build.stamp, (future, future))
     os.utime(postgres, (future, future))
-    build.run(POSTGRES_VERSION="18.5")
+    build.run(POSTGRES_VERSION="19.5")
     assert not postgres.exists()
 
 
@@ -182,8 +182,8 @@ def test_source_lock_and_toolchain_are_recorded(tmp_path: Path) -> None:
     build.run()
     text = build.stamp.read_text()
     assert f"postgres_commit={makefile_pin('POSTGRES_SOURCE_COMMIT')}" in text
-    assert "rust_toolchain=1.96.0" in text
-    assert "cargo_pgrx_version=0.17.0" in text
+    assert f"rust_toolchain={makefile_pin('RUST_TOOLCHAIN')}" in text
+    assert f"cargo_pgrx_version={makefile_pin('CARGO_PGRX_VERSION')}" in text
     assert "psql_bm25s_icu_prefix=" in text
     assert "pg_net_curl_prefix=" in text
     assert "pgsql_http_curl_config=" in text
@@ -198,14 +198,15 @@ def test_source_lock_and_toolchain_are_recorded(tmp_path: Path) -> None:
     assert f"gnomon={makefile_pin('GNOMON_COMMIT')}" in text
     assert f"gnomon_c={makefile_pin('GNOMON_COMMIT')}" in text
     assert "gnomon_version=1.0.2" in text
-    assert "pg_jsonschema=d08e4dea14549858b54791d6da4f606dc58a512e" in text
-    assert "pg_jsonschema_pgrx=0.19.2" in text
+    assert f"pg_jsonschema={makefile_pin('PG_JSONSCHEMA_COMMIT')}" in text
+    assert f"pg_jsonschema_pgrx={makefile_pin('PG_JSONSCHEMA_PGRX_VERSION')}" in text
+    assert "age=" not in text
     assert f"pg_typesafe={makefile_pin('PG_TYPESAFE_COMMIT')}" in text
     # The PG18 noreturn patch was dropped with 0.1.0, which builds on PostgreSQL 18
     # natively; a resurrected patch line would mean the pin moved back upstream.
     assert "pg_typesafe_patch=" not in text
     assert f"stannum={makefile_pin('STANNUM_COMMIT')}" in text
-    assert "stannum_pgrx=0.19.1" in text
+    assert f"stannum_pgrx={makefile_pin('STANNUM_PGRX_VERSION')}" in text
     assert f"kyber={makefile_pin('KYBER_COMMIT')}" in text
     assert f"kyber_version={makefile_pin('KYBER_VERSION')}" in text
     assert f"pggql={makefile_pin('PGGQL_COMMIT')}" in text
@@ -215,7 +216,7 @@ def test_source_lock_and_toolchain_are_recorded(tmp_path: Path) -> None:
     assert f"uuid-ossp={makefile_pin('POSTGRES_SOURCE_COMMIT')}" in text
     assert f"ossp_uuid={makefile_pin('OSSP_UUID_TAG')}:{makefile_pin('OSSP_UUID_SHA256')}" in text
     assert "contrib_install=v1" in text
-    assert "recipe=pgembed-postgresql-18-bundle-v2" in text
+    assert f"recipe=pgembed-postgresql-{makefile_pin('POSTGRES_MAJOR')}-bundle-v2" in text
     assert "postgres_configure=--without-readline --without-icu --with-libxml --with-ssl=openssl" in text
     assert "pg_duckdb" not in text
     assert "pg_textsearch=" not in text
@@ -256,7 +257,6 @@ def test_all_git_sources_use_verification_markers() -> None:
     makefile = MAKEFILE.read_text()
     markers = (
         "POSTGRES_SOURCE_VERIFIED",
-        "AGE_SOURCE_VERIFIED",
         "PSQL_BM25S_SOURCE_VERIFIED",
         "PG_CRON_SOURCE_VERIFIED",
         "PG_NET_SOURCE_VERIFIED",
@@ -270,10 +270,7 @@ def test_all_git_sources_use_verification_markers() -> None:
     for marker in markers:
         assert f"$({marker}): $(POSTGRES_BUNDLE_CONFIG_STAMP)" in makefile
     assert "$(POSTGRES_SRC)/configure: $(POSTGRES_BUNDLE_CONFIG_STAMP)" not in makefile
-    assert "AGE_BISON ?=" in makefile
-    assert 'BISON="$(AGE_BISON)"' in makefile
-    assert 'BISONFLAGS="$(AGE_BISONFLAGS)"' in makefile
-    assert "-Wno-error=deprecated -Wno-error=other" in makefile
+    assert "AGE_" not in makefile
 
 
 def test_failed_source_verification_is_retried(tmp_path: Path) -> None:

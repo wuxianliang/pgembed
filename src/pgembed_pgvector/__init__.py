@@ -1,6 +1,6 @@
-__version__ = "0.3.0rc3"
+__version__ = "0.4.0"
 
-BUILT_FOR_POSTGRES_MAJOR = 18
+BUILT_FOR_POSTGRES_MAJOR = 19
 built_for_postgres_major = BUILT_FOR_POSTGRES_MAJOR
 EXTENSION_NAME = "pgvector"
 EXTENSION_SO = "vector.so"

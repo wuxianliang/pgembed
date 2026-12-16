@@ -36,8 +36,8 @@ POSTGRES_OPENSSL_LIBS :=
 POSTGRES_OPENSSL_ENV :=
 endif
 
-RUST_TOOLCHAIN := 1.96.0
-CARGO_PGRX_VERSION := 0.17.0
+RUST_TOOLCHAIN := 1.100.0
+CARGO_PGRX_VERSION := 0.20.1
 RUST_EXTENSIONS_SUPPORTED := $(if $(filter 1,$(IS_MUSL)),0,1)
 
 # Bounded parallelism. A bare `make -j` spawns an unbounded compiler fleet and
@@ -46,9 +46,9 @@ RUST_EXTENSIONS_SUPPORTED := $(if $(filter 1,$(IS_MUSL)),0,1)
 BUILD_JOBS ?= $(shell n=$$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4); if [ $$n -gt 8 ]; then echo 8; else echo $$n; fi)
 
 ifeq ($(RUST_EXTENSIONS_SUPPORTED),1)
-EXTENSIONS ?= pgvector vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber pggql uuid-ossp provsql
+EXTENSIONS ?= pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum tigerfs kyber pggql uuid-ossp provsql
 else
-EXTENSIONS ?= pgvector age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber pggql uuid-ossp provsql
+EXTENSIONS ?= pgvector psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs kyber pggql uuid-ossp provsql
 endif
 REQUESTED_EXTENSIONS := $(strip $(EXTENSIONS))
 # provsql.control declares `requires = 'uuid-ossp'`; keep the dependency in the
@@ -72,30 +72,30 @@ ifneq ($(strip $(SKIPPED_EXTENSIONS)),)
 $(warning Skipping unsupported extensions on this platform: $(SKIPPED_EXTENSIONS))
 endif
 
-POSTGRES_MAJOR := 18
-POSTGRES_VERSION := 18.7
-POSTGRES_SRC_REF := REL_18_7
-POSTGRES_SOURCE_COMMIT := f5c41f6681c910b3f69951bf6fb97c6d74605d25
+POSTGRES_MAJOR := 19
+POSTGRES_VERSION := 19.0
+POSTGRES_SRC_REF := REL_19_0
+POSTGRES_SOURCE_COMMIT := 5c839a2a08b9b87a349be97371fac6c5a2873b10
 # Fetch the source as a tarball pinned by commit, not by branch: codeload serves
 # it over plain HTTPS at roughly 20x the throughput of the git smart-HTTP
-# protocol here, and a commit URL is immutable while REL_18_7 is a moving branch.
+# protocol here, and a commit URL is immutable while a tag can be moved.
 POSTGRES_TARBALL_URL := https://codeload.github.com/postgres/postgres/tar.gz/$(POSTGRES_SOURCE_COMMIT)
-POSTGRES_TARBALL_SHA256 := 0965aef2822a806df22d2994792f29e387eb4161e15a545ad6e2b94a4ecb79ed
+POSTGRES_TARBALL_SHA256 := 7b31aad7c9c2b4b1c51dd1e50b421eb0db4e0a7b598122eabd3dad1e85c266cf
 POSTGRES_SRC := postgres-$(POSTGRES_SRC_REF)
 POSTGRES_BLD := postgres-build-$(POSTGRES_SRC_REF)
 POSTGRES_SOURCE_VERIFIED := $(POSTGRES_SRC)/.pgembed-source-verified
 
-PGVECTOR_TAG := v0.8.2
-PGVECTOR_SHA256 := 69f4019389af05dc1c9548deb8628e62878e6e207c03907f2b8af2016472cdaa
+PGVECTOR_TAG := v0.8.7
+PGVECTOR_SHA256 := cac0b10c360f05b2d521200105ba3697e773d4cd3731f5a915a7e37ebe0bea85
 PGVECTOR_URL := https://github.com/pgvector/pgvector/archive/refs/tags/$(PGVECTOR_TAG).tar.gz
 PGVECTOR_DIR := pgvector-$(PGVECTOR_TAG)
 
 # ProvSQL is pinned to the release tag, not to the 1.14.0-dev snapshot the
 # local spike used: a bundled extension must name an immutable upstream
-# release. 1.13.1 is a PG 11-18 release, and its control file requires
+# release. 1.14.1 supports PostgreSQL 19, and its control file requires
 # uuid-ossp, so the bundle also ships contrib/uuid-ossp (see below).
-PROVSQL_TAG := v1.13.1
-PROVSQL_SHA256 := 93a641154df6117004dbba259687474206caca68adc96c3e52b410e5516667e0
+PROVSQL_TAG := v1.14.1
+PROVSQL_SHA256 := d3fe4f3ffa6a5219a99ba06680ed63453c22b79b63dcb87268dc8117ff053963
 PROVSQL_URL := https://github.com/PierreSenellart/provsql/archive/refs/tags/$(PROVSQL_TAG).tar.gz
 PROVSQL_DIR := provsql-$(PROVSQL_TAG)
 # ProvSQL links boost_serialization. Link the static archive into provsql.so
@@ -133,24 +133,19 @@ endif
 endif
 UUID_OSSP_DIR := uuid-ossp-$(POSTGRES_SRC_REF)
 
-VECTORCHORD_TAG := 1.1.1
-VECTORCHORD_SHA256 := d70b5595bfc852f1f24c05c0a40272e7deecbb0ddf8ffdddec5afa42c2392b1e
-VECTORCHORD_URL := https://github.com/tensorchord/VectorChord/archive/refs/tags/$(VECTORCHORD_TAG).tar.gz
+# tensorchord/VectorChord stopped at 1.1.1 (PostgreSQL 14-18). Development
+# continues in pgsty/vchord, a drop-in fork (same `vchord` extension, AGPL-3.0)
+# whose 1.5.0 release supports PostgreSQL 15-19 on pgrx 0.20.1.
+VECTORCHORD_TAG := 1.5.0
+VECTORCHORD_SHA256 := 38c3beb9b7577c9846b025ef715534ca5b6956b7ff87f6caee05724422bf700d
+VECTORCHORD_URL := https://github.com/wuxianliang/vchord/archive/refs/tags/$(VECTORCHORD_TAG).tar.gz
 VECTORCHORD_DIR := vectorchord-$(VECTORCHORD_TAG)
 
-# Pinned by commit, not branch: apache/age's release/PG18/1.8.0 branch moved
-# upstream after this pin (b570cf7, a CI-only change), which broke the
-# branch-checkout verification in CI. The tag PG18/v1.8.0-rc0 points at this
-# commit for reference.
-AGE_COMMIT := e43dc1a12b78fba4acef9835b2b10379b8d243b4
-AGE_REPO := https://github.com/apache/age.git
-AGE_DIR := age-$(AGE_COMMIT)
-AGE_SOURCE_VERIFIED := $(AGE_DIR)/.pgembed-source-verified
-AGE_BISON ?= $(shell if [ -x /opt/homebrew/opt/bison/bin/bison ]; then echo /opt/homebrew/opt/bison/bin/bison; elif [ -x /usr/local/opt/bison/bin/bison ]; then echo /usr/local/opt/bison/bin/bison; else command -v bison 2>/dev/null; fi)
-AGE_BISONFLAGS ?= --defines=src/include/parser/cypher_gram_def.h -Werror -Wno-error=conflicts-sr -Wno-error=conflicts-rr -Wno-error=deprecated -Wno-error=other
-
-PSQL_BM25S_COMMIT := d1c1db7e6c2a92c2a909e97c51cf2f45c0da808b
-PSQL_BM25S_REPO := https://github.com/Intelligent-Internet/psql_bm25s.git
+# wuxianliang/psql_bm25s main: upstream d1c1db7 plus the PostgreSQL 19 port
+# (flags argument of table_beginscan() and table_index_fetch_begin(), guarded by
+# PG_VERSION_NUM). Upstream's later commits rename the project to Evoke.
+PSQL_BM25S_COMMIT := 3af1701d8b4ed9dd1629730528a4450637035d77
+PSQL_BM25S_REPO := https://github.com/wuxianliang/psql_bm25s.git
 PSQL_BM25S_DIR := psql_bm25s-$(PSQL_BM25S_COMMIT)
 PSQL_BM25S_SOURCE_VERIFIED := $(PSQL_BM25S_DIR)/.pgembed-source-verified
 PSQL_BM25S_ICU_PREFIX ?= $(shell if [ -d /opt/homebrew/opt/icu4c@78 ]; then echo /opt/homebrew/opt/icu4c@78; elif [ -d /usr/local/opt/icu4c@78 ]; then echo /usr/local/opt/icu4c@78; fi)
@@ -169,13 +164,15 @@ PSQL_BM25S_RELOCATE_ICU := $(if $(filter Darwin,$(HOST_OS))$(PSQL_BM25S_ICU_PREF
 # into this server prefix (prefix-scoped install, not a .PHONY recipe).
 # See tests/test_stannum_vs_pg_textsearch.py.
 
-TIMESCALEDB_TAG := 2.27.1
-TIMESCALEDB_SHA256 := f0a940720bb5b0b635dae4d8aeceb13e83b196b8aab8717876af0f45efa47ab6
-TIMESCALEDB_URL := https://github.com/timescale/timescaledb/archive/refs/tags/$(TIMESCALEDB_TAG).tar.gz
+# No TimescaleDB release supports PostgreSQL 19 yet (2.32.3 stops at 18); pin
+# the main commit (2.33.0-dev) that does, and move to the first 2.33 tag.
+TIMESCALEDB_TAG := dc8715d7935b10f9dd552bc48757a0d93b2113e6
+TIMESCALEDB_SHA256 := 150333dbc23c25aeddec8a9491f70ca63ad59c3d134c550344f87b135be14242
+TIMESCALEDB_URL := https://codeload.github.com/wuxianliang/timescaledb/tar.gz/$(TIMESCALEDB_TAG)
 TIMESCALEDB_DIR := timescaledb-$(TIMESCALEDB_TAG)
 
-PG_CRON_TAG := v1.6.7
-PG_CRON_COMMIT := 465b38c737f584d520229f5a1d69d1d44649e4e5
+PG_CRON_TAG := v1.6.8
+PG_CRON_COMMIT := 5cedfa472ccc83567aa23ec645925ed8489a7797
 PG_CRON_REPO := https://github.com/citusdata/pg_cron.git
 PG_CRON_DIR := pg_cron-$(PG_CRON_TAG)
 PG_CRON_SOURCE_VERIFIED := $(PG_CRON_DIR)/.pgembed-source-verified
@@ -317,21 +314,28 @@ PGTAP_DIR := pgtap-$(PGTAP_TAG)
 # reuse. Pin that commit (the local checkout's HEAD) so the bundle ships the fix;
 # GNOMON_VERSION makes reattestation fail if the installed payload ever comes from
 # a different tree.
-GNOMON_COMMIT := bc064312d6ddb4332943116ebdc32ffd6e66f440
+# wuxianliang/gnomon main: upstream bc06431 plus the PostgreSQL 19 port of
+# gnomon_c (scan flags, ExecInsertIndexTuples, ShmemInitHash, JsonbInState,
+# planner and post_parse_analyze hooks, replorigin_xact_state), every change
+# guarded by PG_VERSION_NUM.
+GNOMON_COMMIT := f60d5be8e2af7b3a37b54867736be34999b3e97f
 GNOMON_VERSION := 1.0.2
-GNOMON_REPO := https://github.com/bitsinfra/gnomon.git
-GNOMON_SHA256 := e7e0689ba0d32050e3d6cad6f6f6304cf5d12c5e82bb118d234aaec20b995398
-GNOMON_URL := https://codeload.github.com/bitsinfra/gnomon/tar.gz/$(GNOMON_COMMIT)
+GNOMON_REPO := https://github.com/wuxianliang/gnomon.git
+GNOMON_SHA256 := b3bfc7ccd2dd7be7022a93babcb02aab5e8c2d55a3b8f7726cf82c31db393993
+GNOMON_URL := https://codeload.github.com/wuxianliang/gnomon/tar.gz/$(GNOMON_COMMIT)
 GNOMON_DIR := gnomon-$(GNOMON_COMMIT)
 
-# pgrx extension. Pin the commit that bumped pgrx to 0.19.2 (PG18.4), not the
-# v0.3.4 tag (pgrx 0.16.1, PG18 beta2). cargo-pgrx is installed into the
-# source tree so it does not collide with VectorChord's 0.17.0 CLI.
-PG_JSONSCHEMA_COMMIT := d08e4dea14549858b54791d6da4f606dc58a512e
-PG_JSONSCHEMA_REPO := https://github.com/supabase/pg_jsonschema.git
+# pgrx extension. supabase/pg_jsonschema has no PostgreSQL 19 build yet; pin
+# the head of supabase/pg_jsonschema#111 (pgsty's port: pgrx 0.20.1 and a
+# pg19 feature), which Pigsty ships for PostgreSQL 19. cargo-pgrx is installed
+# into the source tree so it never collides with another CLI on the host.
+# wuxianliang/pg_jsonschema main: that port (a49dfe7) plus the two helpers that
+# left pgrx in 0.20.
+PG_JSONSCHEMA_COMMIT := c4126575a2e44fff092cf3c636d8a66b85f1779a
+PG_JSONSCHEMA_REPO := https://github.com/wuxianliang/pg_jsonschema.git
 PG_JSONSCHEMA_DIR := pg_jsonschema-$(PG_JSONSCHEMA_COMMIT)
 PG_JSONSCHEMA_SOURCE_VERIFIED := $(PG_JSONSCHEMA_DIR)/.pgembed-source-verified
-PG_JSONSCHEMA_PGRX_VERSION := 0.19.2
+PG_JSONSCHEMA_PGRX_VERSION := 0.20.1
 PG_JSONSCHEMA_PGRX_ROOT := $(PG_JSONSCHEMA_DIR)/.pgrx-cli
 PG_JSONSCHEMA_PGRX_HOME := $(PG_JSONSCHEMA_DIR)/.pgrx-home
 
@@ -351,8 +355,8 @@ TIGERFS_SELECTED := $(filter tigerfs,$(EXTENSIONS) $(MAKECMDGOALS))
 # which carries the optional jieba tokenizer for word-level Chinese
 # segmentation; never push to the upstream TeamSpringbird repository. The
 # extension crate lives in the postgres/ workspace member, so the build runs
-# there. cargo-pgrx 0.19.1 is installed into the source tree so it does not
-# collide with VectorChord's 0.17.0 or pg_jsonschema's 0.19.2 CLIs.
+# there. cargo-pgrx is installed into the source tree so it does not collide
+# with pg_jsonschema's CLI. The pin is the fork's pg19 branch (pgrx 0.20.1).
 #
 # This pin is the identity of the stannum release build this bundle ships, so
 # it must name the candidate being measured, never a nearby tree. It is the
@@ -370,12 +374,12 @@ TIGERFS_SELECTED := $(filter tigerfs,$(EXTENSIONS) $(MAKECMDGOALS))
 # line rather than three. Both came from literals that went stale — 0.5.0 was
 # still expected after 0.5.1 shipped, twice in the tests and once in the gate
 # job's own check.
-STANNUM_COMMIT := 3d9e96bd90faa3a22d7bb0c6585c170df3f2e570
+STANNUM_COMMIT := fe4d352873084bd1e2fad9393fb4feebf6a1e395
 STANNUM_VERSION := 0.5.1
 STANNUM_REPO := https://github.com/wuxianliang/stannum.git
 STANNUM_DIR := stannum-$(STANNUM_COMMIT)
 STANNUM_SOURCE_VERIFIED := $(STANNUM_DIR)/.pgembed-source-verified
-STANNUM_PGRX_VERSION := 0.19.1
+STANNUM_PGRX_VERSION := 0.20.1
 STANNUM_PGRX_ROOT := $(STANNUM_DIR)/.pgrx-cli
 STANNUM_PGRX_HOME := $(STANNUM_DIR)/.pgrx-home
 
@@ -386,7 +390,7 @@ STANNUM_PGRX_HOME := $(STANNUM_DIR)/.pgrx-home
 # installed payload drift apart.
 KYBER_COMMIT := d53dec23785d5b3c405b40b241ae8f265398016c
 KYBER_VERSION := 0.1.1
-KYBER_REPO := https://github.com/reylosql/kyber.git
+KYBER_REPO := https://github.com/wuxianliang/kyber.git
 KYBER_DIR := kyber-$(KYBER_COMMIT)
 KYBER_SOURCE_VERIFIED := $(KYBER_DIR)/.pgembed-source-verified
 
@@ -404,7 +408,7 @@ PGGQL_SOURCE_VERIFIED := $(PGGQL_DIR)/.pgembed-source-verified
 PGGQL_ICU_LIBS := $(PSQL_BM25S_LDFLAGS)
 PGGQL_COPT := $(if $(PSQL_BM25S_ICU_PREFIX),-I$(PSQL_BM25S_ICU_PREFIX)/include,)
 
-NATIVE_BUILD_DIRS := $(POSTGRES_SRC) $(POSTGRES_BLD) $(PGVECTOR_DIR) $(VECTORCHORD_DIR) $(AGE_DIR) $(PSQL_BM25S_DIR) $(TIMESCALEDB_DIR) $(PG_CRON_DIR) $(PG_NET_DIR) $(PGSQL_HTTP_DIR) $(PLSH_DIR) $(FIREBIRD_FDW_DIR) $(LIBFQ_DIR) $(LIBTOMMATH_DIR) $(FIREBIRD_FDW_DEPS_DIR) $(PGMQ_DIR) $(PG_PARTMAN_DIR) $(PGTAP_DIR) $(GNOMON_DIR) $(PG_JSONSCHEMA_DIR) $(PG_TYPESAFE_DIR) $(STANNUM_DIR) $(KYBER_DIR) $(PGGQL_DIR) $(OSSP_UUID_DIR) $(PROVSQL_DIR) $(UUID_OSSP_DIR)
+NATIVE_BUILD_DIRS := $(POSTGRES_SRC) $(POSTGRES_BLD) $(PGVECTOR_DIR) $(VECTORCHORD_DIR) $(PSQL_BM25S_DIR) $(TIMESCALEDB_DIR) $(PG_CRON_DIR) $(PG_NET_DIR) $(PGSQL_HTTP_DIR) $(PLSH_DIR) $(FIREBIRD_FDW_DIR) $(LIBFQ_DIR) $(LIBTOMMATH_DIR) $(FIREBIRD_FDW_DEPS_DIR) $(PGMQ_DIR) $(PG_PARTMAN_DIR) $(PGTAP_DIR) $(GNOMON_DIR) $(PG_JSONSCHEMA_DIR) $(PG_TYPESAFE_DIR) $(STANNUM_DIR) $(KYBER_DIR) $(PGGQL_DIR) $(OSSP_UUID_DIR) $(PROVSQL_DIR) $(UUID_OSSP_DIR)
 
 .PHONY: FORCE
 FORCE:
@@ -417,7 +421,7 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 	tmp="$@.tmp.$$$$"; trap 'rm -f "$$tmp"' EXIT HUP INT TERM; \
 	printf '%s\n' \
 		'schema=1' \
-		'recipe=pgembed-postgresql-18-bundle-v2' \
+		'recipe=pgembed-postgresql-$(POSTGRES_MAJOR)-bundle-v2' \
 		'postgres_major=$(POSTGRES_MAJOR)' \
 		'postgres_version=$(POSTGRES_VERSION)' \
 		'postgres_ref=$(POSTGRES_SRC_REF)' \
@@ -441,7 +445,6 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 		'uuid-ossp=$(POSTGRES_SOURCE_COMMIT)' \
 		'ossp_uuid=$(OSSP_UUID_TAG):$(OSSP_UUID_SHA256)' \
 		'vectorchord=$(VECTORCHORD_TAG):$(VECTORCHORD_SHA256)' \
-		'age=$(AGE_COMMIT)' \
 		'psql_bm25s=$(PSQL_BM25S_COMMIT)' \
 		'psql_bm25s_icu_prefix=$(PSQL_BM25S_ICU_PREFIX)' \
 		'psql_bm25s_ldflags=$(PSQL_BM25S_LDFLAGS)' \
@@ -490,14 +493,13 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 	rm -rf "$(INSTALL_PREFIX)" $(NATIVE_BUILD_DIRS); \
 	mv -f "$$tmp" "$@"
 
-.PHONY: all postgres pgvector provsql uuid-ossp vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber pggql relativize bundle-metadata reattest
+.PHONY: all postgres pgvector provsql uuid-ossp vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber pggql relativize bundle-metadata reattest
 all: postgres $(EXTENSIONS) relativize bundle-metadata
 postgres: $(INSTALL_PREFIX)/bin/postgres
 pgvector: postgres $(INSTALL_PREFIX)/lib/postgresql/vector.$(PG_DLSUFFIX)
 provsql: postgres $(INSTALL_PREFIX)/lib/postgresql/provsql.$(PG_DLSUFFIX)
 uuid-ossp: postgres $(INSTALL_PREFIX)/lib/postgresql/uuid-ossp.$(PG_DLSUFFIX)
 vectorchord: postgres $(INSTALL_PREFIX)/lib/postgresql/vchord.$(PG_DLSUFFIX)
-age: postgres $(INSTALL_PREFIX)/lib/postgresql/age.$(PG_DLSUFFIX)
 psql_bm25s: postgres $(INSTALL_PREFIX)/lib/postgresql/psql_bm25s.$(PG_DLSUFFIX)
 timescaledb: postgres $(INSTALL_PREFIX)/lib/postgresql/timescaledb.$(PG_DLSUFFIX)
 pg_cron: postgres $(INSTALL_PREFIX)/lib/postgresql/pg_cron.$(PG_DLSUFFIX)
@@ -683,20 +685,6 @@ ifeq ($(RUST_EXTENSIONS_SUPPORTED),1)
 else
 	$(error vectorchord is unsupported on musl)
 endif
-
-$(AGE_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
-	@set -eu; \
-	rm -rf "$(AGE_DIR)"; \
-	git init "$(AGE_DIR)"; \
-	git -C "$(AGE_DIR)" remote add origin "$(AGE_REPO)"; \
-	git -C "$(AGE_DIR)" fetch --depth 1 origin "$(AGE_COMMIT)"; \
-	git -C "$(AGE_DIR)" checkout --detach FETCH_HEAD; \
-	test "$$(git -C "$(AGE_DIR)" rev-parse HEAD)" = "$(AGE_COMMIT)"; \
-	test -f "$(AGE_DIR)/Makefile"; \
-	touch "$@"
-
-$(INSTALL_PREFIX)/lib/postgresql/age.$(PG_DLSUFFIX): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(AGE_SOURCE_VERIFIED) $(INSTALL_PREFIX)/bin/postgres
-	unset MAKELEVEL MAKEFLAGS MFLAGS && $(MAKE) -C $(AGE_DIR) PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config BISON="$(AGE_BISON)" BISONFLAGS="$(AGE_BISONFLAGS)" -j$(BUILD_JOBS) && $(MAKE) -C $(AGE_DIR) PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config BISON="$(AGE_BISON)" BISONFLAGS="$(AGE_BISONFLAGS)" install
 
 $(PSQL_BM25S_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
 	@set -eu; \
@@ -922,6 +910,7 @@ $(GNOMON_DIR).tar.gz:
 
 $(GNOMON_DIR)/Makefile: $(POSTGRES_BUNDLE_CONFIG_STAMP) $(GNOMON_DIR).tar.gz
 	printf '%s  %s\n' '$(GNOMON_SHA256)' '$(GNOMON_DIR).tar.gz' | $(SHA256_CMD) -c -
+	rm -rf $(GNOMON_DIR)
 	mkdir -p $(GNOMON_DIR)
 	tar xzf $(GNOMON_DIR).tar.gz -C $(GNOMON_DIR) --strip-components=1
 	grep -q "^default_version = '$(GNOMON_VERSION)'" $(GNOMON_DIR)/gnomon.control
@@ -955,8 +944,8 @@ ifeq ($(RUST_EXTENSIONS_SUPPORTED),1)
 	pgrx_bin="$$(sh '$(abspath scripts/ensure-cargo-pgrx.sh)' '$(PG_JSONSCHEMA_PGRX_VERSION)' '$(abspath $(PG_JSONSCHEMA_PGRX_ROOT))')"; \
 	export PATH="$$pgrx_bin:$$PATH" PGRX_HOME="$(abspath $(PG_JSONSCHEMA_PGRX_HOME))"; \
 	unset MAKELEVEL MAKEFLAGS MFLAGS; \
-	cargo pgrx init --pg18="$(INSTALL_PREFIX)/bin/pg_config"; \
-	cd "$(PG_JSONSCHEMA_DIR)" && cargo pgrx install --release --no-default-features --features pg18 --pg-config "$(INSTALL_PREFIX)/bin/pg_config"
+	cargo pgrx init --pg$(POSTGRES_MAJOR)="$(INSTALL_PREFIX)/bin/pg_config"; \
+	cd "$(PG_JSONSCHEMA_DIR)" && cargo pgrx install --release --no-default-features --features pg$(POSTGRES_MAJOR) --pg-config "$(INSTALL_PREFIX)/bin/pg_config"
 else
 	$(error pg_jsonschema is unsupported on musl)
 endif
@@ -1002,8 +991,8 @@ ifeq ($(RUST_EXTENSIONS_SUPPORTED),1)
 	pgrx_bin="$$(sh '$(abspath scripts/ensure-cargo-pgrx.sh)' '$(STANNUM_PGRX_VERSION)' '$(abspath $(STANNUM_PGRX_ROOT))')"; \
 	export PATH="$$pgrx_bin:$$PATH" PGRX_HOME="$(abspath $(STANNUM_PGRX_HOME))"; \
 	unset MAKELEVEL MAKEFLAGS MFLAGS; \
-	cargo pgrx init --pg18="$(INSTALL_PREFIX)/bin/pg_config"; \
-	cd "$(STANNUM_DIR)/postgres" && cargo pgrx install --release --no-default-features --features pg18 --pg-config "$(INSTALL_PREFIX)/bin/pg_config"
+	cargo pgrx init --pg$(POSTGRES_MAJOR)="$(INSTALL_PREFIX)/bin/pg_config"; \
+	cd "$(STANNUM_DIR)/postgres" && cargo pgrx install --release --no-default-features --features pg$(POSTGRES_MAJOR) --pg-config "$(INSTALL_PREFIX)/bin/pg_config"
 else
 	$(error stannum is unsupported on musl)
 endif
@@ -1116,7 +1105,6 @@ reattest:
 		--source-lock "ossp-uuid=sha256:$(OSSP_UUID_SHA256):$(OSSP_UUID_TAG)" \
 		--source-lock "uuid-ossp=commit:$(POSTGRES_SOURCE_COMMIT)" \
 		--source-lock "vectorchord=sha256:$(VECTORCHORD_SHA256):$(VECTORCHORD_TAG)" \
-		--source-lock "age=commit:$(AGE_COMMIT)" \
 		--source-lock "psql_bm25s=commit:$(PSQL_BM25S_COMMIT)" \
 		--source-lock "timescaledb=sha256:$(TIMESCALEDB_SHA256):$(TIMESCALEDB_TAG)" \
 		--source-lock "pg_cron=commit:$(PG_CRON_COMMIT):$(PG_CRON_TAG)" \

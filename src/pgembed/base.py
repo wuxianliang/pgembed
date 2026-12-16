@@ -96,7 +96,7 @@ GNOMON_PROFILE = ExtensionProfile(
     ),
 )
 
-# Kyber is opt-in because live queries need logical WAL on PostgreSQL 18 and
+# Kyber is opt-in because live queries need logical WAL and
 # preloading kyber installs cluster-wide commit/observer hooks. Both choices
 # are useful for a live-query server but inappropriate to impose on base.
 KYBER_PROFILE = ExtensionProfile(
@@ -104,9 +104,9 @@ KYBER_PROFILE = ExtensionProfile(
     extensions=("kyber",),
     preload=("kyber",),
     settings={
-        # PostgreSQL 14-18 require logical WAL before Kyber can decode commits.
-        # This is a postmaster-start setting, so it must be written before the
-        # first launch rather than repaired after CREATE EXTENSION fails.
+        # Logical WAL from the first start: PostgreSQL 19 could raise the
+        # effective level on demand, but writing it here keeps every commit
+        # decodable from the start, as on earlier majors.
         "wal_level": "logical",
     },
     description=(

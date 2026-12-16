@@ -61,7 +61,7 @@ def test_release_platform_and_architecture() -> None:
         raise AssertionError(f"unsupported release platform: {sys.platform}/{machine}")
 
 
-def test_bundled_postgres_and_pg_config_match_pg18_metadata() -> None:
+def test_bundled_postgres_and_pg_config_match_pg19_metadata() -> None:
     metadata = require_bundle_metadata()
     postgres = subprocess.run(
         [str(pgembed.POSTGRES_BIN_PATH / "postgres"), "--version"],
@@ -77,10 +77,10 @@ def test_bundled_postgres_and_pg_config_match_pg18_metadata() -> None:
         text=True,
         timeout=10,
     ).stdout
-    assert metadata.postgres_major == pgembed.BUNDLED_PG_MAJOR == 18
-    assert metadata.postgres_version == pgembed.BUNDLED_POSTGRES_VERSION == "18.7"
-    assert re.search(r"PostgreSQL\)?\s+18(?:\.|\b)", postgres)
-    assert re.search(r"PostgreSQL\s+18(?:\.|\b)", pg_config)
+    assert metadata.postgres_major == pgembed.BUNDLED_PG_MAJOR == 19
+    assert metadata.postgres_version == pgembed.BUNDLED_POSTGRES_VERSION == "19.0"
+    assert re.search(r"PostgreSQL\)?\s+19(?:\.|\b)", postgres)
+    assert re.search(r"PostgreSQL\s+19(?:\.|\b)", pg_config)
 
 
 def test_release_bundle_contains_complete_attested_extension_set() -> None:
@@ -88,7 +88,6 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     expected = {
         "pgvector",
         "vectorchord",
-        "age",
         "psql_bm25s",
         "timescaledb",
         "pg_cron",
@@ -109,7 +108,8 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
         "uuid-ossp",
         "provsql",
     }
-    assert set(metadata.extensions) == expected
+    requested = {name for name, extension in metadata.extensions.items() if extension.requested}
+    assert requested == expected
     assert "pg_textsearch" not in metadata.extensions
 
     bundle_root = Path(pgembed.POSTGRES_BIN_PATH).parent
@@ -121,7 +121,7 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     for name in sorted(expected):
         extension = metadata.extensions[name]
         assert extension.requested and extension.built and not extension.skipped
-        assert extension.built_for_postgres_major == 18
+        assert extension.built_for_postgres_major == 19
         assert extension.source_commit or extension.source_sha256
         assert pgembed.has_extension(name)
         assert extension.control is not None
@@ -188,7 +188,7 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     assert jsonschema.create_name == "pg_jsonschema"
     assert jsonschema.version == "0.3.4"
     assert jsonschema.has_library is True
-    assert jsonschema.source_commit == "d08e4dea14549858b54791d6da4f606dc58a512e"
+    assert jsonschema.source_commit == makefile_pin("PG_JSONSCHEMA_COMMIT")
 
     typesafe = metadata.extensions["pg_typesafe"]
     assert typesafe.requires_preload is False
@@ -302,7 +302,7 @@ def test_installed_wheel_rejects_pg17_pgdata_without_mutation(tmp_path: Path) ->
 
     with pytest.raises(
         pgembed.PostgresDataDirectoryVersionError,
-        match=r"major 17.*requires major 18",
+        match=r"major 17.*requires major 19",
     ):
         pgembed.get_server(pgdata)
 

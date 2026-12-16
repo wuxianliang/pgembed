@@ -1,7 +1,7 @@
 ![Python Version](https://img.shields.io/badge/python-3.12%2C%203.13%2C%203.14-blue)
-![Postgres Version](https://img.shields.io/badge/PostgreSQL-18.7-blue)
+![Postgres Version](https://img.shields.io/badge/PostgreSQL-19.0-blue)
 
-> **PostgreSQL 18 release candidate:** `0.3.0rc3` continues the PG18 channel, now including the bundled search, history, live-query, queue, and FDW extension set. Test migrations before production use. Wheels are published for CPython **3.12, 3.13, and 3.14** on macOS arm64 (deployment target **26.0**) and Linux x86_64/aarch64. Python 3.10/3.11 artifacts stop because the project requires Python >=3.12.
+> **PostgreSQL 19 branch (`pg19`):** bundles PostgreSQL 19.0 with the search, history, live-query, graph, queue, and FDW extension set. Apache AGE is no longer bundled (use pggql for graphs); stannum comes from its pg19 branch. Test migrations before production use. Wheels are published for CPython **3.12, 3.13, and 3.14** on macOS arm64 (deployment target **26.0**) and Linux x86_64/aarch64. Python 3.10/3.11 artifacts stop because the project requires Python >=3.12.
 >
 > **PG17 data directories do not start in the PG18 bundle.** pgembed reads `PG_VERSION` before creating files, changing permissions, writing configuration, or starting a process. A PG17 directory raises `PostgresDataDirectoryVersionError` and is left untouched. Follow [the PostgreSQL 17 to 18 migration guide](docs/migrations/postgresql-17-to-18.md); do not point the PG18 wheel at your only copy of PG17 data.
 
@@ -32,10 +32,10 @@ Think of it like SQLite, but with the power of PostgreSQL. Just `pip install pge
 - **Container-friendly core database**: SQL access works in containers and sandboxes; TigerFS filesystem mounts additionally require the host mount facility described below
 - **Simple initialization**: `pgembed.get_server(MY_DATA_DIR)` handles `initdb`, port management, and process cleanup automatically
 - **Filesystem access**: Includes [TigerFS](https://github.com/timescale/tigerfs) to mount your database as a filesystem — read and write the same data with SQL or with `ls`/`cat`/`grep`
-- **Vector search ready**: Includes [pgvector](https://github.com/pgvector/pgvector) and [VectorChord](https://github.com/tensorchord/VectorChord) for vector similarity queries and high-performance vector storage
-- **Graph ready**: Includes [Apache AGE](https://github.com/apache/age) for graph traversals and property graphs
-- **Text search ready**: Includes [psql_bm25s](https://github.com/Intelligent-Internet/psql_bm25s) for BM25-based full-text search with ranking
-- **Time-series ready**: Includes [TimescaleDB](https://github.com/timescale/timescaledb) for hypertables and time-series workloads
+- **Vector search ready**: Includes [pgvector](https://github.com/pgvector/pgvector) and [VectorChord](https://github.com/wuxianliang/vchord) (pgsty/vchord, the maintained continuation of tensorchord/VectorChord) for vector similarity queries and high-performance vector storage
+- **Graph ready**: Includes [pggql](https://github.com/wuxianliang/pggql) for ISO GQL property graphs
+- **Text search ready**: Includes [psql_bm25s](https://github.com/wuxianliang/psql_bm25s) for BM25-based full-text search with ranking
+- **Time-series ready**: Includes [TimescaleDB](https://github.com/wuxianliang/timescaledb) for hypertables and time-series workloads
 - **Scheduling, HTTP & shell**: Includes [pg_cron](https://github.com/citusdata/pg_cron) (job scheduler), [pg_net](https://github.com/supabase/pg_net) (async HTTP client), [pgsql-http](https://github.com/pramsey/pgsql-http) (synchronous HTTP client), and [PL/sh](https://github.com/petere/plsh) (shell-script functions — run bash from SQL)
 - **Firebird FDW**: Includes [firebird_fdw](https://github.com/ibarwick/firebird_fdw) so PostgreSQL can `SELECT`/`INSERT`/`UPDATE`/`DELETE` against a remote Firebird database
 - **Message queue**: Includes [pgmq](https://github.com/pgmq/pgmq) for a lightweight Postgres-native queue (SQS/RSMQ-style send/read/archive) and [pg_partman](https://github.com/pgpartman/pg_partman) for partitioned queues
@@ -43,8 +43,8 @@ Think of it like SQLite, but with the power of PostgreSQL. Just `pip install pge
 - **AI classification**: Includes [pg_typesafe](https://github.com/giuliosmall/pg_typesafe) **0.1.0** to call TypeSafe AI (Jev) from SQL. Keeps the `typesafe_*` text classifiers and adds native `jev_*` row predicates (pg-jev **0.2.0** API: `WHERE jev(tbl, '…')`, `jev_choice`, `jev_score`, …). Requires libcurl.
 - **Provenance & uncertainty**: Includes [ProvSQL](https://github.com/PierreSenellart/provsql) for semiring provenance (`why`/`how`/`where`), probabilities, and Shapley/Banzhaf attribution. Requires `shared_preload_libraries=["provsql"]`.
 - **Indexed search engine**: Includes [stannum](https://github.com/wuxianliang/stannum) (our fork of TeamSpringbird/stannum, a fork of PlanetScale Lead; carries the `jieba` word-level Chinese tokenizer) for BM25 search with Boolean/phrase/proximity TINQL queries, highlighting, and `stannum` access-method indexes (Rust/pgrx; development software)
-- **Live queries**: Includes [Kyber](https://github.com/reylosql/kyber), an in-database reactivity engine that makes ordinary `SELECT` queries live and pushes row-level edits after relevant commits. Use the opt-in `kyber` profile: PostgreSQL 18 needs `wal_level = logical`, and preloading Kyber enables its low-latency/background-worker features
-- **History & branches**: Includes [gnomon](https://github.com/bitsinfra/gnomon) for version history, time travel, branches, diff, three-way merges and undo inside PostgreSQL, plus its optional C module (`gnomon_c`) for statement routing, real row locks and a heartbeat worker
+- **Live queries**: Includes [Kyber](https://github.com/wuxianliang/kyber), an in-database reactivity engine that makes ordinary `SELECT` queries live and pushes row-level edits after relevant commits. Use the opt-in `kyber` profile: the profile sets `wal_level = logical`, and preloading Kyber enables its low-latency/background-worker features
+- **History & branches**: Includes [gnomon](https://github.com/wuxianliang/gnomon) for version history, time travel, branches, diff, three-way merges and undo inside PostgreSQL, plus its optional C module (`gnomon_c`) for statement routing, real row locks and a heartbeat worker
 - **PostgreSQL contrib**: `pg_stat_statements`, `pg_trgm`, `unaccent`, `pgcrypto`, `ltree`, `hstore`, and `postgres_fdw` are installed with the server so `CREATE EXTENSION` works without extra packages
 
 ## Quick start
@@ -177,15 +177,14 @@ For build/install steps, functional tests, troubleshooting, and the file-first (
 
 ## Extensions
 
-pgembed bundles a curated set of PostgreSQL extensions, built specifically for PostgreSQL 18 by `pgbuild/Makefile` and shipped inside the wheel. Availability is attested by `pginstall/bundle-metadata.json`: a leftover `.so`/`.dylib` alone is never treated as compatible.
+pgembed bundles a curated set of PostgreSQL extensions, built specifically for PostgreSQL 19 by `pgbuild/Makefile` and shipped inside the wheel. Availability is attested by `pginstall/bundle-metadata.json`: a leftover `.so`/`.dylib` alone is never treated as compatible.
 
 | Extension | `CREATE EXTENSION` | pgembed key | Preload | Notes |
 |---|---|---|---|---|
 | [pgvector](https://github.com/pgvector/pgvector) | `vector` | `pgvector` | — | required by VectorChord |
-| [VectorChord](https://github.com/tensorchord/VectorChord) | `vchord` | `vectorchord` | `vchord` | high-perf vector storage (Rust/pgrx) |
-| [Apache AGE](https://github.com/apache/age) | `age` | `age` | — | graph / openCypher |
-| [psql_bm25s](https://github.com/Intelligent-Internet/psql_bm25s) | `psql_bm25s` | `psql_bm25s` | — | BM25 full-text search |
-| [TimescaleDB](https://github.com/timescale/timescaledb) | `timescaledb` | `timescaledb` | `timescaledb` | hypertables / time-series |
+| [VectorChord](https://github.com/wuxianliang/vchord) | `vchord` | `vectorchord` | `vchord` | high-perf vector storage (Rust/pgrx) |
+| [psql_bm25s](https://github.com/wuxianliang/psql_bm25s) | `psql_bm25s` | `psql_bm25s` | — | BM25 full-text search |
+| [TimescaleDB](https://github.com/wuxianliang/timescaledb) | `timescaledb` | `timescaledb` | `timescaledb` | hypertables / time-series |
 | [pg_cron](https://github.com/citusdata/pg_cron) | `pg_cron` | `pg_cron` | `pg_cron` | job scheduler |
 | [pg_net](https://github.com/supabase/pg_net) | `pg_net` | `pg_net` | `pg_net` | async HTTP (requires libcurl) |
 | [pgsql-http](https://github.com/pramsey/pgsql-http) | `http` | `pgsql_http` | — | synchronous HTTP client (requires libcurl) |
@@ -194,8 +193,8 @@ pgembed bundles a curated set of PostgreSQL extensions, built specifically for P
 | [pgmq](https://github.com/pgmq/pgmq) | `pgmq` | `pgmq` | — | SQL-only message queue; partitioned queues use bundled [pg_partman](https://github.com/pgpartman/pg_partman) |
 | [pg_partman](https://github.com/pgpartman/pg_partman) | `pg_partman` | `pg_partman` | — | SQL-only partition manager (background worker not bundled; use `pg_cron` for maintenance) |
 | [pgTAP](https://pgtap.org/) | `pgtap` | `pgtap` | — | SQL-only TAP test framework |
-| [gnomon](https://github.com/bitsinfra/gnomon) | `gnomon` | `gnomon` | — | SQL-only core: version history, time travel, branches, diff, three-way merge and undo. Creates its own schema and `gnomon_*` roles per cluster; `CREATE EXTENSION` needs a superuser (the bundled server is one). |
-| [gnomon C module](https://github.com/bitsinfra/gnomon/blob/main/src/c/README.md) | `gnomon_c` | `gnomon_c` | `gnomon_c` | optional: statement routing (`SET gnomon.branch`), real row locks, point reads, and the heartbeat worker. `requires = 'gnomon'`. |
+| [gnomon](https://github.com/wuxianliang/gnomon) | `gnomon` | `gnomon` | — | SQL-only core: version history, time travel, branches, diff, three-way merge and undo. Creates its own schema and `gnomon_*` roles per cluster; `CREATE EXTENSION` needs a superuser (the bundled server is one). |
+| [gnomon C module](https://github.com/wuxianliang/gnomon/blob/main/src/c/README.md) | `gnomon_c` | `gnomon_c` | `gnomon_c` | optional: statement routing (`SET gnomon.branch`), real row locks, point reads, and the heartbeat worker. `requires = 'gnomon'`. |
 | [pg_jsonschema](https://github.com/supabase/pg_jsonschema) | `pg_jsonschema` | `pg_jsonschema` | — | JSON Schema validation (Rust/pgrx) |
 | [pg_typesafe](https://github.com/giuliosmall/pg_typesafe) | `typesafe` | `pg_typesafe` | — | **0.1.0**: `typesafe_*` classifiers plus native `jev_*` row predicates (pg-jev 0.2.0). `bootstrap()` defaults the native family to api.tu-zi.com/jev-1.14; TypeSafe or OpenRouter also work via GUCs. `\dx` comment: *TypeSafe AI client and native Jev row predicates*. Requires libcurl. |
 | [stannum](https://github.com/wuxianliang/stannum) | `stannum` | `stannum` | — | BM25 search engine with TINQL Boolean/phrase queries, highlighting, and exact counts under concurrent writes (Rust/pgrx; development software; our fork of TeamSpringbird/stannum with the `jieba` tokenizer) |
@@ -213,7 +212,7 @@ import pgembed
 
 # Check which extensions are available
 print(pgembed.list_extensions())
-# {'pgvector': True, 'vectorchord': True, 'age': True, 'psql_bm25s': True, 'timescaledb': True, 'pg_cron': True, 'pg_net': True, 'pgsql_http': True, 'plsh': True, 'firebird_fdw': True, 'pgmq': True, 'pg_partman': True, 'pgtap': True, 'gnomon': True, 'gnomon_c': True, 'pg_jsonschema': True, 'pg_typesafe': True, 'stannum': True, 'uuid-ossp': True, 'provsql': True}
+# {'pgvector': True, 'vectorchord': True, 'psql_bm25s': True, 'timescaledb': True, 'pg_cron': True, 'pg_net': True, 'pgsql_http': True, 'plsh': True, 'firebird_fdw': True, 'pgmq': True, 'pg_partman': True, 'pgtap': True, 'gnomon': True, 'gnomon_c': True, 'pg_jsonschema': True, 'pg_typesafe': True, 'stannum': True, 'kyber': True, 'pggql': True, 'uuid-ossp': True, 'provsql': True}
 
 # Check if a specific extension is available, then create it
 if pgembed.has_extension('vectorchord'):
@@ -327,7 +326,7 @@ SELECT string_agg(tok, '/') FROM stannum.tokenize(
 
 ### Live queries with Kyber
 
-[Kyber](https://github.com/reylosql/kyber) makes ordinary PostgreSQL `SELECT`
+[Kyber](https://github.com/wuxianliang/kyber) makes ordinary PostgreSQL `SELECT`
 queries live: a subscription receives the current result, then row-level edits
 after commits that affect it. Everything runs inside PostgreSQL; clients use the
 plain SQL functions `kyber.subscribe()` and `kyber.next()`, or Kyber's separate
@@ -398,7 +397,7 @@ with pgembed.bootstrap(tempfile.mkdtemp(), profile="pggql_kyber", cleanup_mode="
 ```
 
 The profile preloads only `kyber`. pggql needs no preload and refuses to load
-on a PostgreSQL minor other than the one it was built against (18.7 here), so
+on a PostgreSQL minor other than the one it was built against (19.0 here), so
 keeping it out of `shared_preload_libraries` means a mismatch fails
 `CREATE EXTENSION`, not server start.
 
@@ -664,9 +663,6 @@ make provsql
 # Build only vectorchord
 make vectorchord
 
-# Build only age
-make age
-
 # Build only psql_bm25s
 make psql_bm25s
 
@@ -727,4 +723,4 @@ pgembed is a fork of [pgserver](https://github.com/orm011/pgserver), which was i
 
 - Bundled Darwin/Linux releases for macOS arm64 and Linux x86_64/aarch64
 - Robust process management and cleanup
-- Built-in pgvector, VectorChord, Apache AGE, psql_bm25s, TimescaleDB, pg_cron, pg_net, firebird_fdw, pgmq, pg_partman, pgTAP, gnomon, pg_jsonschema, pg_typesafe, stannum, Kyber, pggql, uuid-ossp, and ProvSQL extensions
+- Built-in pgvector, VectorChord, psql_bm25s, TimescaleDB, pg_cron, pg_net, firebird_fdw, pgmq, pg_partman, pgTAP, gnomon, pg_jsonschema, pg_typesafe, stannum, Kyber, pggql, uuid-ossp, and ProvSQL extensions
