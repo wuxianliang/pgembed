@@ -135,7 +135,7 @@ def test_bundle_metadata_names_the_pinned_candidate() -> None:
     # Strict by design: absent metadata is a failed gate, not a skipped one.
     metadata = require_bundle_metadata()
     assert metadata.postgres_major == 18
-    assert metadata.postgres_version == "18.4"
+    assert metadata.postgres_version == "18.7"
 
     stannum = metadata.extensions["stannum"]
     assert stannum.built is True

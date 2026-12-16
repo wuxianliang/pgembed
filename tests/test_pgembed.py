@@ -688,6 +688,171 @@ INSERT INTO kyber_docs VALUES (1, 'first');
     pg.psql(f"SELECT kyber.unsubscribe({sub_id});")
 
 
+def _kyber_next(pg, channel, seq, epoch):
+    line = pg._psql_scalar(
+        "SELECT seq::text || chr(10) || body "
+        f"FROM kyber.next({channel}, {seq}, 5000, {epoch}) ORDER BY seq DESC LIMIT 1"
+    )
+    next_seq, _, body = line.partition("\n")
+    return int(next_seq), body
+
+
+def _kyber_subscribe(pg, channel, query):
+    escaped = query.replace("'", "''")
+    sub_id, epoch = pg._psql_scalar(
+        "SELECT id::text || ',' || epoch::text "
+        f"FROM kyber.subscribe({channel}, '{escaped}')"
+    ).split(",")
+    seq, body = _kyber_next(pg, channel, 0, epoch)
+    return sub_id, epoch, seq, body
+
+
+def test_pggql_graph_writes_are_live_with_kyber(tmp_postgres_kyber):
+    """pggql graph writes at wal_level=logical reach Kyber and logical decoding."""
+    _require_extension("pggql")
+    pg = tmp_postgres_kyber
+    assert pg._psql_scalar("SHOW wal_level") == "logical"
+    assert pg.create_extension("pggql").strip() == "CREATE EXTENSION"
+    assert pg.create_extension("kyber").strip() == "CREATE EXTENSION"
+    pg.psql(
+        """
+SELECT gql.execute_ddl('CREATE PROPERTY GRAPH social ANY');
+SELECT 'slot' FROM pg_create_logical_replication_slot('pggql_kyber', 'test_decoding');
+"""
+    )
+    people = (
+        "SELECT * FROM gql.query('social', 'MATCH (p:Person) RETURN "
+        "CAST(p.name AS STRING) AS n, CAST(p.city AS STRING) AS c ORDER BY n') "
+        "AS t(n text, c text)"
+    )
+    knows = (
+        "SELECT * FROM gql.query('social', 'MATCH (a)-[:KNOWS]->(b) RETURN "
+        "CAST(a.name AS STRING) AS a, CAST(b.name AS STRING) AS b') AS t(a text, b text)"
+    )
+    people_id, people_epoch, people_seq, body = _kyber_subscribe(pg, 61, people)
+    assert '"rows":[]' in body
+    knows_id, knows_epoch, knows_seq, body = _kyber_subscribe(pg, 62, knows)
+    assert '"rows":[]' in body
+
+    pg.psql(
+        "SELECT * FROM gql.execute('social', $$INSERT (a:Person {name: 'Alice'})"
+        "-[:KNOWS]->(b:Person {name: 'Bob'}) "
+        "RETURN CAST(a.name AS STRING) AS x$$) AS t(x text);"
+    )
+    people_seq, body = _kyber_next(pg, 61, people_seq, people_epoch)
+    assert '["a",0,["Alice",null]],["a",1,["Bob",null]]' in body
+    knows_seq, body = _kyber_next(pg, 62, knows_seq, knows_epoch)
+    assert '["a",0,["Alice","Bob"]]' in body
+
+    pg.psql(
+        "SELECT * FROM gql.execute('social', $$MATCH (p:Person) WHERE p.name = 'Bob' "
+        "SET p.city = 'Osaka' RETURN CAST(p.name AS STRING) AS x$$) AS t(x text);"
+    )
+    people_seq, body = _kyber_next(pg, 61, people_seq, people_epoch)
+    assert '["r",1],["a",1,["Bob","Osaka"]]' in body
+
+    # A property past the TOAST threshold must decode, not crash the decoder.
+    pg.psql(
+        "SELECT * FROM gql.execute('social', $$MATCH (p:Person) WHERE p.name = 'Bob' "
+        "SET p.bio = $bio RETURN CAST(p.name AS STRING) AS x$$, jsonb_build_object('bio', "
+        "(SELECT string_agg(md5(i::text), '') FROM generate_series(1, 2000) AS i))) "
+        "AS t(x text);"
+    )
+    pg.psql(
+        "BEGIN; SELECT * FROM gql.execute('social', $$INSERT (g:Person {name: 'Ghost'}) "
+        "RETURN CAST(g.name AS STRING) AS x$$) AS t(x text); ROLLBACK;"
+    )
+    pg.psql(
+        "SELECT * FROM gql.execute('social', $$MATCH (p:Person) WHERE p.name = 'Alice' "
+        "DETACH DELETE p RETURN CAST(p.name AS STRING) AS x$$) AS t(x text);"
+    )
+    people_seq, body = _kyber_next(pg, 61, people_seq, people_epoch)
+    assert '["r",0]' in body
+    assert "Ghost" not in body
+    knows_seq, body = _kyber_next(pg, 62, knows_seq, knows_epoch)
+    assert '["r",0]' in body
+
+    changes = pg.psql(
+        "SELECT data FROM pg_logical_slot_get_changes('pggql_kyber', NULL, NULL) "
+        "WHERE data ~ '^table social\\.(nodes|edges)';"
+    )
+    assert "table social.nodes: INSERT: id[gql.graphid]:'1' properties[jsonb]:'{\"name\": \"Alice\"}'" in changes
+    assert "table social.edges: INSERT:" in changes
+    assert "UPDATE: id[gql.graphid]:'2' properties[jsonb]:'{\"bio\": \"c4ca4238" in changes
+    assert "table social.nodes: DELETE: id[gql.graphid]:'1'" in changes
+    assert "Ghost" not in changes
+    assert pg._psql_scalar(
+        "SELECT md5(value #>> '{}') FROM gql.query('social', "
+        "'MATCH (p:Person) WHERE p.name = ''Bob'' RETURN p.bio') AS t(value jsonb)"
+    ) == pg._psql_scalar(
+        "SELECT md5(string_agg(md5(i::text), '')) FROM generate_series(1, 2000) AS i"
+    )
+    pg.psql(
+        f"SELECT kyber.unsubscribe({people_id}); SELECT kyber.unsubscribe({knows_id}); "
+        "SELECT pg_drop_replication_slot('pggql_kyber');"
+    )
+
+
+def test_pggql_graph_survives_crash_recovery_with_kyber(tmp_postgres_kyber):
+    """Logically logged graph rows replay after a crash and stay live afterwards."""
+    _require_extension("pggql")
+    pg = tmp_postgres_kyber
+    assert pg.create_extension("pggql").strip() == "CREATE EXTENSION"
+    assert pg.create_extension("kyber").strip() == "CREATE EXTENSION"
+    bio = "(SELECT string_agg(md5(i::text), '') FROM generate_series(1, 2000) AS i)"
+    pg.psql(
+        f"""
+SELECT gql.execute_ddl('CREATE PROPERTY GRAPH social ANY');
+SELECT 'slot' FROM pg_create_logical_replication_slot('pggql_crash', 'test_decoding');
+SELECT * FROM gql.execute('social', $$INSERT (a:Person {{name: 'Alice', bio: $bio}})
+  -[:KNOWS]->(b:Person {{name: 'Bob'}}) RETURN CAST(a.name AS STRING) AS x$$,
+  jsonb_build_object('bio', {bio})) AS t(x text);
+"""
+    )
+    subprocess.run(
+        [str(Path(pgembed.POSTGRES_BIN_PATH) / "pg_ctl"), "-D", str(pg.pgdata),
+         "-m", "immediate", "-w", "stop"],
+        check=True,
+        capture_output=True,
+    )
+    pg.ensure_postgres_running()
+
+    assert pg._psql_scalar(
+        "SELECT md5(value #>> '{}') FROM gql.query('social', "
+        "'MATCH (p:Person) WHERE p.name = ''Alice'' RETURN p.bio') AS t(value jsonb)"
+    ) == pg._psql_scalar(f"SELECT md5({bio})")
+    assert pg._psql_scalar(
+        "SELECT count(*) FROM gql.query('social', 'MATCH (a)-[:KNOWS]->(b) "
+        "RETURN CAST(b.name AS STRING) AS b') AS t(b text)"
+    ) == "1"
+
+    people = (
+        "SELECT * FROM gql.query('social', 'MATCH (p:Person) RETURN "
+        "CAST(p.name AS STRING) AS n, CAST(p.city AS STRING) AS c ORDER BY n') "
+        "AS t(n text, c text)"
+    )
+    sub_id, epoch, seq, body = _kyber_subscribe(pg, 71, people)
+    assert '"rows":[["Alice",null],["Bob",null]]' in body
+    pg.psql(
+        "SELECT * FROM gql.execute('social', $$MATCH (p:Person) WHERE p.name = 'Alice' "
+        "SET p.city = 'Kyoto' RETURN CAST(p.name AS STRING) AS x$$) AS t(x text);"
+    )
+    seq, body = _kyber_next(pg, 71, seq, epoch)
+    assert '["r",0],["a",0,["Alice","Kyoto"]]' in body
+
+    changes = pg.psql(
+        "SELECT data FROM pg_logical_slot_get_changes('pggql_crash', NULL, NULL) "
+        "WHERE data ~ '^table social\\.(nodes|edges)';"
+    )
+    assert changes.count("table social.nodes: INSERT:") == 2
+    assert "table social.edges: INSERT:" in changes
+    assert "table social.nodes: UPDATE:" in changes and "Kyoto" in changes
+    pg.psql(
+        f"SELECT kyber.unsubscribe({sub_id}); "
+        "SELECT pg_drop_replication_slot('pggql_crash');"
+    )
+
+
 def test_gnomon_core_works_without_preload(tmp_postgres):
     _require_extension("gnomon")
     assert tmp_postgres.create_extension("gnomon").strip() == "CREATE EXTENSION"
@@ -1079,6 +1244,7 @@ RELEASE_EXTENSION_ORDER = (
     "pg_typesafe",
     "stannum",
     "kyber",
+    "pggql",
     "uuid-ossp",
     "provsql",
 )

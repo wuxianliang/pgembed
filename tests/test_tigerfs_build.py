@@ -122,15 +122,15 @@ class TigerFSBuild:
             return stamp_result
         # Satisfy the PostgreSQL target graph with fixture files newer than the
         # just-generated bundle stamp; TigerFS tests must never clone/build PG.
-        source_marker = self.root / "postgres-REL_18_4" / ".pgembed-source-verified"
+        source_marker = self.root / "postgres-REL_18_7" / ".pgembed-source-verified"
         source_marker.parent.mkdir(parents=True, exist_ok=True)
         source_marker.write_text("fixture")
         source_configure = source_marker.parent / "configure"
         source_configure.write_text("fixture")
-        config_status = self.root / "postgres-build-REL_18_4" / "config.status"
+        config_status = self.root / "postgres-build-REL_18_7" / "config.status"
         config_status.parent.mkdir(parents=True, exist_ok=True)
         config_status.write_text("fixture")
-        initdb = self.root / "postgres-build-REL_18_4" / "src" / "bin" / "initdb" / "initdb"
+        initdb = self.root / "postgres-build-REL_18_7" / "src" / "bin" / "initdb" / "initdb"
         initdb.parent.mkdir(parents=True, exist_ok=True)
         initdb.write_text("fixture")
         self.bin_dir.mkdir(parents=True, exist_ok=True)

@@ -1,5 +1,5 @@
 ![Python Version](https://img.shields.io/badge/python-3.12%2C%203.13%2C%203.14-blue)
-![Postgres Version](https://img.shields.io/badge/PostgreSQL-18.4-blue)
+![Postgres Version](https://img.shields.io/badge/PostgreSQL-18.7-blue)
 
 > **PostgreSQL 18 release candidate:** `0.3.0rc3` continues the PG18 channel, now including the bundled search, history, live-query, queue, and FDW extension set. Test migrations before production use. Wheels are published for CPython **3.12, 3.13, and 3.14** on macOS arm64 (deployment target **26.0**) and Linux x86_64/aarch64. Python 3.10/3.11 artifacts stop because the project requires Python >=3.12.
 >
@@ -69,6 +69,7 @@ The `base` profile creates `vector`, `vchord`, `stannum`, `typesafe`, `pgmq`,
 unless the postmaster already loaded `vchord`, so the preload has to be in place
 at start time and cannot be added afterwards. The opt-in `kyber` profile is
 separate because it enables logical WAL and preloads Kyber's cluster-wide hooks.
+The opt-in `pggql_kyber` profile adds pggql graphs to the same live-query setup.
 
 ```python
 # Prefer to drive it yourself.
@@ -375,6 +376,28 @@ live queries, so `create_extension("kyber")` does not raise
 upstream "Preloading" table stay unavailable. Logical WAL is a postmaster-start
 setting: pointing the profile at an already running server cannot retrofit it
 without a restart.
+
+### GQL graphs with live queries (pggql + Kyber)
+
+[pggql](https://github.com/wuxianliang/pggql) (`CREATE EXTENSION pg_gql`) adds
+ISO GQL property graphs stored in native table access methods. The bundle pins
+a pggql build whose native graph tables store logical-decodable tuples while
+`wal_level = logical`, so graph writes and Kyber live queries work in the same
+cluster: Kyber sees graph `INSERT`, `SET` and `DELETE` like any other committed
+row change, including large (TOASTed) properties.
+
+```python
+with pgembed.bootstrap(profile="pggql_kyber", cleanup_mode="delete") as server:
+    server.psql("SELECT gql.execute_ddl('CREATE PROPERTY GRAPH social ANY');")
+    # Subscribe with kyber.subscribe() to any SELECT over gql.query(...) or the
+    # graph's tables, then write with gql.execute(...): kyber.next() returns
+    # the edits after each commit.
+```
+
+The profile preloads only `kyber`. pggql needs no preload and refuses to load
+on a PostgreSQL minor other than the one it was built against (18.7 here), so
+keeping it out of `shared_preload_libraries` means a mismatch fails
+`CREATE EXTENSION`, not server start.
 
 ### History, branches, and merges with gnomon
 
@@ -688,8 +711,11 @@ make stannum
 # Build only kyber (C/PGXS live-query engine)
 make kyber
 
+# Build only pggql (C/PGXS GQL graph engine; needs ICU headers)
+make pggql
+
 # Build specific combination
-make EXTENSIONS="pgvector vectorchord timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber uuid-ossp provsql" all
+make EXTENSIONS="pgvector vectorchord timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber pggql uuid-ossp provsql" all
 ```
 
 ## History
@@ -698,4 +724,4 @@ pgembed is a fork of [pgserver](https://github.com/orm011/pgserver), which was i
 
 - Bundled Darwin/Linux releases for macOS arm64 and Linux x86_64/aarch64
 - Robust process management and cleanup
-- Built-in pgvector, VectorChord, Apache AGE, psql_bm25s, TimescaleDB, pg_cron, pg_net, firebird_fdw, pgmq, pg_partman, pgTAP, gnomon, pg_jsonschema, pg_typesafe, stannum, Kyber, uuid-ossp, and ProvSQL extensions
+- Built-in pgvector, VectorChord, Apache AGE, psql_bm25s, TimescaleDB, pg_cron, pg_net, firebird_fdw, pgmq, pg_partman, pgTAP, gnomon, pg_jsonschema, pg_typesafe, stannum, Kyber, pggql, uuid-ossp, and ProvSQL extensions

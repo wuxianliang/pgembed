@@ -109,6 +109,15 @@ EXTENSIONS: dict[str, dict[str, Any]] = {
         preload_name="kyber",
         requires_preload=False,
     ),
+    # pggql's CREATE EXTENSION name and library are pg_gql. It needs no
+    # preload; preloading it would turn its exact-minor check into a startup
+    # failure after a PostgreSQL upgrade.
+    "pggql": dict(
+        stem="pg_gql",
+        create_name="pg_gql",
+        preload_name=None,
+        requires_preload=False,
+    ),
     # PostgreSQL contrib, rebuilt out of tree against a private static OSSP
     # UUID because the bundled PostgreSQL was configured without --with-uuid.
     # Its source identity is the pinned PostgreSQL commit.

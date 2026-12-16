@@ -46,9 +46,9 @@ RUST_EXTENSIONS_SUPPORTED := $(if $(filter 1,$(IS_MUSL)),0,1)
 BUILD_JOBS ?= $(shell n=$$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4); if [ $$n -gt 8 ]; then echo 8; else echo $$n; fi)
 
 ifeq ($(RUST_EXTENSIONS_SUPPORTED),1)
-EXTENSIONS ?= pgvector vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber uuid-ossp provsql
+EXTENSIONS ?= pgvector vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber pggql uuid-ossp provsql
 else
-EXTENSIONS ?= pgvector age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber uuid-ossp provsql
+EXTENSIONS ?= pgvector age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber pggql uuid-ossp provsql
 endif
 REQUESTED_EXTENSIONS := $(strip $(EXTENSIONS))
 # provsql.control declares `requires = 'uuid-ossp'`; keep the dependency in the
@@ -73,14 +73,14 @@ $(warning Skipping unsupported extensions on this platform: $(SKIPPED_EXTENSIONS
 endif
 
 POSTGRES_MAJOR := 18
-POSTGRES_VERSION := 18.4
-POSTGRES_SRC_REF := REL_18_4
-POSTGRES_SOURCE_COMMIT := f5cc81719e6da4cbdb1f797c48b693e91018153a
+POSTGRES_VERSION := 18.7
+POSTGRES_SRC_REF := REL_18_7
+POSTGRES_SOURCE_COMMIT := f5c41f6681c910b3f69951bf6fb97c6d74605d25
 # Fetch the source as a tarball pinned by commit, not by branch: codeload serves
 # it over plain HTTPS at roughly 20x the throughput of the git smart-HTTP
-# protocol here, and a commit URL is immutable while REL_18_4 is a moving branch.
+# protocol here, and a commit URL is immutable while REL_18_7 is a moving branch.
 POSTGRES_TARBALL_URL := https://codeload.github.com/postgres/postgres/tar.gz/$(POSTGRES_SOURCE_COMMIT)
-POSTGRES_TARBALL_SHA256 := a8d4d8fef536492eb71b59bd8a821d2a0410b1cb859bbac1bb9b42bb32fc2853
+POSTGRES_TARBALL_SHA256 := 0965aef2822a806df22d2994792f29e387eb4161e15a545ad6e2b94a4ecb79ed
 POSTGRES_SRC := postgres-$(POSTGRES_SRC_REF)
 POSTGRES_BLD := postgres-build-$(POSTGRES_SRC_REF)
 POSTGRES_SOURCE_VERIFIED := $(POSTGRES_SRC)/.pgembed-source-verified
@@ -390,7 +390,21 @@ KYBER_REPO := https://github.com/reylosql/kyber.git
 KYBER_DIR := kyber-$(KYBER_COMMIT)
 KYBER_SOURCE_VERIFIED := $(KYBER_DIR)/.pgembed-source-verified
 
-NATIVE_BUILD_DIRS := $(POSTGRES_SRC) $(POSTGRES_BLD) $(PGVECTOR_DIR) $(VECTORCHORD_DIR) $(AGE_DIR) $(PSQL_BM25S_DIR) $(TIMESCALEDB_DIR) $(PG_CRON_DIR) $(PG_NET_DIR) $(PGSQL_HTTP_DIR) $(PLSH_DIR) $(FIREBIRD_FDW_DIR) $(LIBFQ_DIR) $(LIBTOMMATH_DIR) $(FIREBIRD_FDW_DEPS_DIR) $(PGMQ_DIR) $(PG_PARTMAN_DIR) $(PGTAP_DIR) $(GNOMON_DIR) $(PG_JSONSCHEMA_DIR) $(PG_TYPESAFE_DIR) $(STANNUM_DIR) $(KYBER_DIR) $(OSSP_UUID_DIR) $(PROVSQL_DIR) $(UUID_OSSP_DIR)
+# pggql (CREATE EXTENSION pg_gql) is a C/PGXS graph extension whose native
+# table AMs adapt PostgreSQL 18.7 heap code; it refuses to load on any other
+# server minor than the one it was built against. Pin the wuxianliang/pggql
+# commit whose native AMs write logical-decodable tuples at wal_level=logical,
+# so graph writes and Kyber live queries can share one cluster. It links ICU
+# the same way psql_bm25s does.
+PGGQL_COMMIT := e4b9ae9d6f637529b4d2806ac57839bf956a3fee
+PGGQL_VERSION := 1.0.0
+PGGQL_REPO := https://github.com/wuxianliang/pggql.git
+PGGQL_DIR := pggql-$(PGGQL_COMMIT)
+PGGQL_SOURCE_VERIFIED := $(PGGQL_DIR)/.pgembed-source-verified
+PGGQL_ICU_LIBS := $(PSQL_BM25S_LDFLAGS)
+PGGQL_COPT := $(if $(PSQL_BM25S_ICU_PREFIX),-I$(PSQL_BM25S_ICU_PREFIX)/include,)
+
+NATIVE_BUILD_DIRS := $(POSTGRES_SRC) $(POSTGRES_BLD) $(PGVECTOR_DIR) $(VECTORCHORD_DIR) $(AGE_DIR) $(PSQL_BM25S_DIR) $(TIMESCALEDB_DIR) $(PG_CRON_DIR) $(PG_NET_DIR) $(PGSQL_HTTP_DIR) $(PLSH_DIR) $(FIREBIRD_FDW_DIR) $(LIBFQ_DIR) $(LIBTOMMATH_DIR) $(FIREBIRD_FDW_DEPS_DIR) $(PGMQ_DIR) $(PG_PARTMAN_DIR) $(PGTAP_DIR) $(GNOMON_DIR) $(PG_JSONSCHEMA_DIR) $(PG_TYPESAFE_DIR) $(STANNUM_DIR) $(KYBER_DIR) $(PGGQL_DIR) $(OSSP_UUID_DIR) $(PROVSQL_DIR) $(UUID_OSSP_DIR)
 
 .PHONY: FORCE
 FORCE:
@@ -460,6 +474,9 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 		'stannum_pgrx=$(STANNUM_PGRX_VERSION)' \
 		'kyber=$(KYBER_COMMIT)' \
 		'kyber_version=$(KYBER_VERSION)' \
+		'pggql=$(PGGQL_COMMIT)' \
+		'pggql_version=$(PGGQL_VERSION)' \
+		'pggql_icu_libs=$(PGGQL_ICU_LIBS)' \
 		'contrib_install=v1' \
 		'openssl_prefix=$(OPENSSL_PREFIX)' \
 		'tigerfs=$(TIGERFS_TAG):$(TIGERFS_OS):$(TIGERFS_ARCH):$(TIGERFS_EXPECTED_SHA256)' \
@@ -473,7 +490,7 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 	rm -rf "$(INSTALL_PREFIX)" $(NATIVE_BUILD_DIRS); \
 	mv -f "$$tmp" "$@"
 
-.PHONY: all postgres pgvector provsql uuid-ossp vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber relativize bundle-metadata reattest
+.PHONY: all postgres pgvector provsql uuid-ossp vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber pggql relativize bundle-metadata reattest
 all: postgres $(EXTENSIONS) relativize bundle-metadata
 postgres: $(INSTALL_PREFIX)/bin/postgres
 pgvector: postgres $(INSTALL_PREFIX)/lib/postgresql/vector.$(PG_DLSUFFIX)
@@ -515,6 +532,7 @@ stannum:
 	$(error stannum is unsupported on musl)
 endif
 kyber: postgres $(INSTALL_PREFIX)/lib/postgresql/kyber.$(PG_DLSUFFIX)
+pggql: postgres $(INSTALL_PREFIX)/lib/postgresql/pg_gql.$(PG_DLSUFFIX)
 
 $(POSTGRES_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
 	@set -eu; \
@@ -1005,6 +1023,35 @@ $(KYBER_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
 $(INSTALL_PREFIX)/lib/postgresql/kyber.$(PG_DLSUFFIX): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(KYBER_SOURCE_VERIFIED) $(INSTALL_PREFIX)/bin/postgres
 	unset MAKELEVEL MAKEFLAGS MFLAGS && $(MAKE) -C $(KYBER_DIR)/extension PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config -j$(BUILD_JOBS) && $(MAKE) -C $(KYBER_DIR)/extension PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config install
 
+$(PGGQL_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
+	@set -eu; \
+	rm -rf "$(PGGQL_DIR)"; \
+	git init "$(PGGQL_DIR)"; \
+	git -C "$(PGGQL_DIR)" remote add origin "$(PGGQL_REPO)"; \
+	git -C "$(PGGQL_DIR)" fetch --depth 1 origin "$(PGGQL_COMMIT)"; \
+	git -C "$(PGGQL_DIR)" checkout --detach FETCH_HEAD; \
+	test "$$(git -C "$(PGGQL_DIR)" rev-parse HEAD)" = "$(PGGQL_COMMIT)"; \
+	test -f "$(PGGQL_DIR)/Makefile.pgxs"; \
+	grep -q "^default_version = '$(PGGQL_VERSION)'" "$(PGGQL_DIR)/pg_gql.control"; \
+	touch "$@"
+
+$(INSTALL_PREFIX)/lib/postgresql/pg_gql.$(PG_DLSUFFIX): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(PGGQL_SOURCE_VERIFIED) $(INSTALL_PREFIX)/bin/postgres
+	unset MAKELEVEL MAKEFLAGS MFLAGS && $(MAKE) -C $(PGGQL_DIR) -f Makefile.pgxs PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config MAKEOVERRIDES= ICU_LIBS="$(PGGQL_ICU_LIBS)" COPT="$(PGGQL_COPT)" -j$(BUILD_JOBS) && $(MAKE) -C $(PGGQL_DIR) -f Makefile.pgxs PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config MAKEOVERRIDES= ICU_LIBS="$(PGGQL_ICU_LIBS)" COPT="$(PGGQL_COPT)" install
+ifeq ($(PSQL_BM25S_RELOCATE_ICU),1)
+	@set -eu; \
+	for name in libicui18n libicuuc libicudata; do \
+		dylib="$(PSQL_BM25S_ICU_PREFIX)/lib/$$name.$(PSQL_BM25S_ICU_MAJOR).dylib"; \
+		base=$$(basename "$$dylib"); \
+		if ! test -f "$(INSTALL_PREFIX)/lib/postgresql/$$base"; then \
+			cp "$$dylib" "$(INSTALL_PREFIX)/lib/postgresql/$$base"; \
+			install_name_tool -id "@loader_path/$$base" "$(INSTALL_PREFIX)/lib/postgresql/$$base"; \
+			codesign --force --sign - --timestamp=none "$(INSTALL_PREFIX)/lib/postgresql/$$base"; \
+		fi; \
+		install_name_tool -change "$$dylib" "@loader_path/$$base" "$(INSTALL_PREFIX)/lib/postgresql/pg_gql.$(PG_DLSUFFIX)"; \
+	done; \
+	codesign --force --sign - --timestamp=none "$(INSTALL_PREFIX)/lib/postgresql/pg_gql.$(PG_DLSUFFIX)"
+endif
+
 $(TIGERFS_CONFIG_STAMP): FORCE
 	@set -eu; \
 	if test -z "$(TIGERFS_EXPECTED_SHA256)"; then echo 'no pinned SHA-256 for TigerFS $(TIGERFS_OS)/$(TIGERFS_ARCH)' >&2; exit 1; fi; \
@@ -1089,9 +1136,11 @@ reattest:
 		--source-lock "pg_typesafe=commit:$(PG_TYPESAFE_COMMIT)" \
 		--source-lock "stannum=commit:$(STANNUM_COMMIT)" \
 		--source-lock "kyber=commit:$(KYBER_COMMIT)" \
+		--source-lock "pggql=commit:$(PGGQL_COMMIT)" \
 		--expected-version "pg_typesafe=$(PG_TYPESAFE_VERSION)" \
 		--expected-version "stannum=$(STANNUM_VERSION)" \
 		--expected-version "kyber=$(KYBER_VERSION)" \
+		--expected-version "pggql=$(PGGQL_VERSION)" \
 		--expected-version "gnomon=$(GNOMON_VERSION)" \
 		--expected-version "gnomon_c=$(GNOMON_VERSION)" \
 		--source-lock "tigerfs=sha256:$(TIGERFS_EXPECTED_SHA256):$(TIGERFS_TAG)"

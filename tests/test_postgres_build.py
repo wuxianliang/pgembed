@@ -111,6 +111,8 @@ def test_identical_stamp_preserves_mtime_and_complete_prefix(tmp_path: Path) -> 
         ("STANNUM_PGRX_VERSION", "0.16.1"),
         ("KYBER_COMMIT", "0" * 40),
         ("KYBER_VERSION", "0.1.2"),
+        ("PGGQL_COMMIT", "0" * 40),
+        ("PGGQL_VERSION", "1.0.1"),
         ("PROVSQL_SHA256", "0" * 64),
         ("OSSP_UUID_SHA256", "0" * 64),
         ("POSTGRES_SOURCE_COMMIT", "0" * 40),
@@ -179,7 +181,7 @@ def test_source_lock_and_toolchain_are_recorded(tmp_path: Path) -> None:
     build = BundleStamp(tmp_path)
     build.run()
     text = build.stamp.read_text()
-    assert "postgres_commit=f5cc81719e6da4cbdb1f797c48b693e91018153a" in text
+    assert f"postgres_commit={makefile_pin('POSTGRES_SOURCE_COMMIT')}" in text
     assert "rust_toolchain=1.96.0" in text
     assert "cargo_pgrx_version=0.17.0" in text
     assert "psql_bm25s_icu_prefix=" in text
@@ -206,6 +208,8 @@ def test_source_lock_and_toolchain_are_recorded(tmp_path: Path) -> None:
     assert "stannum_pgrx=0.19.1" in text
     assert f"kyber={makefile_pin('KYBER_COMMIT')}" in text
     assert f"kyber_version={makefile_pin('KYBER_VERSION')}" in text
+    assert f"pggql={makefile_pin('PGGQL_COMMIT')}" in text
+    assert f"pggql_version={makefile_pin('PGGQL_VERSION')}" in text
     assert f"provsql={makefile_pin('PROVSQL_TAG')}:{makefile_pin('PROVSQL_SHA256')}" in text
     assert "provsql_boost_prefix=" in text
     assert f"uuid-ossp={makefile_pin('POSTGRES_SOURCE_COMMIT')}" in text
@@ -261,6 +265,7 @@ def test_all_git_sources_use_verification_markers() -> None:
         "PG_TYPESAFE_SOURCE_VERIFIED",
         "STANNUM_SOURCE_VERIFIED",
         "KYBER_SOURCE_VERIFIED",
+        "PGGQL_SOURCE_VERIFIED",
     )
     for marker in markers:
         assert f"$({marker}): $(POSTGRES_BUNDLE_CONFIG_STAMP)" in makefile

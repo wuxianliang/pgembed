@@ -96,6 +96,7 @@ DEFAULT_SOURCE_LOCKS = {
     # is the failure mode this dict exists to catch.
     "stannum": f"stannum=commit:{_MAKEFILE_PINS['STANNUM_COMMIT']}",
     "kyber": f"kyber=commit:{_MAKEFILE_PINS['KYBER_COMMIT']}",
+    "pggql": f"pggql=commit:{_MAKEFILE_PINS['PGGQL_COMMIT']}",
     "provsql": f"provsql=sha256:{_MAKEFILE_PINS['PROVSQL_SHA256']}:{_MAKEFILE_PINS['PROVSQL_TAG']}",
     # contrib/uuid-ossp is rebuilt from the pinned PostgreSQL tree; the OSSP
     # library it statically links is a separate pinned component.
@@ -228,6 +229,11 @@ def test_schema_v1_metadata_loads(tmp_path: Path) -> None:
     assert metadata.extensions["kyber"].built is False
     assert metadata.extensions["kyber"].requires_preload is False
     assert metadata.extensions["kyber"].preload_name == "kyber"
+    assert metadata.extensions["pggql"].has_library is True
+    assert metadata.extensions["pggql"].built is False
+    assert metadata.extensions["pggql"].requires_preload is False
+    assert metadata.extensions["pggql"].preload_name is None
+    assert metadata.extensions["pggql"].create_name == "pg_gql"
     assert "pg_textsearch" not in metadata.extensions
     assert BUNDLE_METADATA_PATH.parts[-4:] == (
         "pginstall", "share", "pgembed", "build-metadata.json"
@@ -360,6 +366,33 @@ def test_generator_records_kyber_lock_commit(tmp_path: Path) -> None:
     assert kyber.source_commit == _MAKEFILE_PINS["KYBER_COMMIT"]
     assert kyber.source_ref == _MAKEFILE_PINS["KYBER_COMMIT"]
     assert kyber.source_sha256 is None
+
+
+def test_generator_records_pggql_lock_commit(tmp_path: Path) -> None:
+    prefix = _prefix(tmp_path)
+    extension_dir = prefix / "share" / "postgresql" / "extension"
+    (extension_dir / "pg_gql.control").write_text("default_version = '1.0.0'\n")
+    (extension_dir / "pg_gql--1.0.0.sql").write_text("-- fixture\n")
+    library = prefix / "lib" / "postgresql" / "pg_gql.dylib"
+    library.write_bytes(b"fixture")
+
+    output = prefix / "bundle-metadata.json"
+    result = _generate(
+        prefix,
+        output,
+        requested="pgvector pggql",
+        built="pgvector pggql",
+    )
+    assert result.returncode == 0, result.stderr
+    metadata = load_bundle_metadata(output)
+    assert metadata is not None
+    pggql = metadata.extensions["pggql"]
+    assert pggql.version == "1.0.0"
+    assert pggql.create_name == "pg_gql"
+    assert pggql.requires_preload is False
+    assert pggql.preload_name is None
+    assert pggql.source_commit == _MAKEFILE_PINS["PGGQL_COMMIT"]
+    assert pggql.source_sha256 is None
 
 
 def test_native_built_extension_cannot_omit_library(tmp_path: Path) -> None:
