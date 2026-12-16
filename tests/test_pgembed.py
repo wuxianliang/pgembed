@@ -642,6 +642,52 @@ FROM stannum_documents WHERE id = 1;
     assert "(1 row)" in segments
 
 
+@pytest.fixture
+def tmp_postgres_kyber():
+    _require_extension("kyber")
+    tmp_pg_data = tempfile.mkdtemp()
+    with pgembed.get_server(
+        tmp_pg_data,
+        cleanup_mode="delete",
+        shared_preload_libraries="kyber",
+        settings={"wal_level": "logical"},
+    ) as pg:
+        yield pg
+
+
+def test_kyber_live_query_initial_result_and_edit(tmp_postgres_kyber):
+    """The SQL protocol returns an initial state, then row edits after a commit."""
+    pg = tmp_postgres_kyber
+    assert pg._psql_scalar("SHOW wal_level") == "logical"
+    assert pg.create_extension("kyber").strip() == "CREATE EXTENSION"
+    assert pg._psql_scalar("SELECT kyber.version()") == "0.1.1"
+    pg.psql(
+        """
+CREATE TABLE kyber_docs (id integer PRIMARY KEY, body text);
+INSERT INTO kyber_docs VALUES (1, 'first');
+"""
+    )
+    sub_line = pg._psql_scalar(
+        "SELECT id::text || ',' || epoch::text || ',' || lease::text "
+        "FROM kyber.subscribe(42, 'SELECT id, body FROM kyber_docs ORDER BY id')"
+    )
+    sub_id, epoch, _lease = sub_line.split(",")
+    initial = pg._psql_scalar(
+        "SELECT seq::text || chr(10) || sub::text || chr(10) || body "
+        f"FROM kyber.next(42, 0, 5000, {epoch}) LIMIT 1"
+    )
+    assert '"rows":[["1","first"]]' in initial
+    seq = initial.splitlines()[0]
+
+    pg.psql("INSERT INTO kyber_docs VALUES (2, 'second');")
+    update = pg._psql_scalar(
+        "SELECT seq::text || chr(10) || sub::text || chr(10) || body "
+        f"FROM kyber.next(42, {seq}, 5000, {epoch}) LIMIT 1"
+    )
+    assert '"edits":[["a",1,["2","second"]]]' in update
+    pg.psql(f"SELECT kyber.unsubscribe({sub_id});")
+
+
 def test_gnomon_core_works_without_preload(tmp_postgres):
     _require_extension("gnomon")
     assert tmp_postgres.create_extension("gnomon").strip() == "CREATE EXTENSION"
@@ -1032,6 +1078,7 @@ RELEASE_EXTENSION_ORDER = (
     "pg_jsonschema",
     "pg_typesafe",
     "stannum",
+    "kyber",
     "uuid-ossp",
     "provsql",
 )

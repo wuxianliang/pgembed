@@ -43,6 +43,7 @@ Think of it like SQLite, but with the power of PostgreSQL. Just `pip install pge
 - **AI classification**: Includes [pg_typesafe](https://github.com/giuliosmall/pg_typesafe) **0.1.0** to call TypeSafe AI (Jev) from SQL. Keeps the `typesafe_*` text classifiers and adds native `jev_*` row predicates (pg-jev **0.2.0** API: `WHERE jev(tbl, '…')`, `jev_choice`, `jev_score`, …). Requires libcurl.
 - **Provenance & uncertainty**: Includes [ProvSQL](https://github.com/PierreSenellart/provsql) for semiring provenance (`why`/`how`/`where`), probabilities, and Shapley/Banzhaf attribution. Requires `shared_preload_libraries=["provsql"]`.
 - **Indexed search engine**: Includes [stannum](https://github.com/wuxianliang/stannum) (our fork of TeamSpringbird/stannum, a fork of PlanetScale Lead; carries the `jieba` word-level Chinese tokenizer) for BM25 search with Boolean/phrase/proximity TINQL queries, highlighting, and `stannum` access-method indexes (Rust/pgrx; development software)
+- **Live queries**: Includes [Kyber](https://github.com/reylosql/kyber), an in-database reactivity engine that makes ordinary `SELECT` queries live and pushes row-level edits after relevant commits. Use the opt-in `kyber` profile: PostgreSQL 18 needs `wal_level = logical`, and preloading Kyber enables its low-latency/background-worker features
 - **History & branches**: Includes [gnomon](https://github.com/bitsinfra/gnomon) for version history, time travel, branches, diff, three-way merges and undo inside PostgreSQL, plus its optional C module (`gnomon_c`) for statement routing, real row locks and a heartbeat worker
 - **PostgreSQL contrib**: `pg_stat_statements`, `pg_trgm`, `unaccent`, `pgcrypto`, `ltree`, `hstore`, and `postgres_fdw` are installed with the server so `CREATE EXTENSION` works without extra packages
 
@@ -66,7 +67,8 @@ The `base` profile creates `vector`, `vchord`, `stannum`, `typesafe`, `pgmq`,
 `pg_jsonschema`, `ltree`, `pg_trgm`, and `pgcrypto`, and preloads `vchord` and
 `pg_stat_statements`. Order matters: PostgreSQL refuses `CREATE EXTENSION vchord`
 unless the postmaster already loaded `vchord`, so the preload has to be in place
-at start time and cannot be added afterwards.
+at start time and cannot be added afterwards. The opt-in `kyber` profile is
+separate because it enables logical WAL and preloads Kyber's cluster-wide hooks.
 
 ```python
 # Prefer to drive it yourself.
@@ -321,6 +323,58 @@ SELECT string_agg(tok, '/') FROM stannum.tokenize(
 ```
 
 `stannum` loads on demand on the primary (no `shared_preload_libraries` needed); reads on a hot standby require preloading it. It is development software, pinned to our fork's `main` by commit.
+
+### Live queries with Kyber
+
+[Kyber](https://github.com/reylosql/kyber) makes ordinary PostgreSQL `SELECT`
+queries live: a subscription receives the current result, then row-level edits
+after commits that affect it. Everything runs inside PostgreSQL; clients use the
+plain SQL functions `kyber.subscribe()` and `kyber.next()`, or Kyber's separate
+Python/TypeScript drivers.
+
+Use the opt-in profile on a fresh or stopped data directory. It writes
+`wal_level = logical` before the first postmaster start (required on PostgreSQL
+14–18) and preloads `kyber`, which enables the low-latency delivery path plus
+loss-window, expiry, and coalesced-write workers:
+
+```python
+import pgembed
+import psycopg2
+
+with pgembed.bootstrap(profile="kyber", cleanup_mode="delete") as server:
+    server.psql("""
+    CREATE TABLE todos (id int PRIMARY KEY, title text);
+    INSERT INTO todos VALUES (1, 'write docs');
+    """)
+
+    connection = psycopg2.connect(server.get_uri())
+    connection.autocommit = True
+    cursor = connection.cursor()
+    cursor.execute(
+        "SELECT id, epoch FROM kyber.subscribe(%s, %s)",
+        (42, "SELECT id, title FROM todos ORDER BY id"),
+    )
+    sub_id, epoch = cursor.fetchone()
+
+    # Blocks up to 5000 ms for the initial result on channel 42.
+    cursor.execute("SELECT seq, body FROM kyber.next(%s, %s, %s, %s)", (42, 0, 5000, epoch))
+    seq, body = cursor.fetchone()
+    print(body)
+
+    cursor.execute("INSERT INTO todos VALUES (%s, %s)", (2, "ship it"))
+    # The next call returns a JSON edit such as ["a",1,["2","ship it"]].
+    cursor.execute("SELECT body FROM kyber.next(%s, %s, %s, %s)", (42, seq, 5000, epoch))
+    print(cursor.fetchone()[0])
+    cursor.execute("SELECT kyber.unsubscribe(%s)", (sub_id,))
+```
+
+Kyber can also be added manually with `settings={"wal_level": "logical"}` before
+start and `server.create_extension("kyber")`. Preloading is optional for basic
+live queries, so `create_extension("kyber")` does not raise
+`PreloadRequiredError`; without the preload, the features listed in Kyber's
+upstream "Preloading" table stay unavailable. Logical WAL is a postmaster-start
+setting: pointing the profile at an already running server cannot retrofit it
+without a restart.
 
 ### History, branches, and merges with gnomon
 
@@ -631,8 +685,11 @@ make pg_typesafe
 # Build only stannum (Rust/pgrx search engine)
 make stannum
 
+# Build only kyber (C/PGXS live-query engine)
+make kyber
+
 # Build specific combination
-make EXTENSIONS="pgvector vectorchord timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum uuid-ossp provsql" all
+make EXTENSIONS="pgvector vectorchord timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber uuid-ossp provsql" all
 ```
 
 ## History
@@ -641,4 +698,4 @@ pgembed is a fork of [pgserver](https://github.com/orm011/pgserver), which was i
 
 - Bundled Darwin/Linux releases for macOS arm64 and Linux x86_64/aarch64
 - Robust process management and cleanup
-- Built-in pgvector, VectorChord, Apache AGE, psql_bm25s, TimescaleDB, pg_cron, pg_net, firebird_fdw, pgmq, pg_partman, pgTAP, gnomon, pg_jsonschema, pg_typesafe, stannum, uuid-ossp, and ProvSQL extensions
+- Built-in pgvector, VectorChord, Apache AGE, psql_bm25s, TimescaleDB, pg_cron, pg_net, firebird_fdw, pgmq, pg_partman, pgTAP, gnomon, pg_jsonschema, pg_typesafe, stannum, Kyber, uuid-ossp, and ProvSQL extensions

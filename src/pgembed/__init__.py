@@ -62,6 +62,7 @@ EXTENSION_PACKAGES = {
     "pg_jsonschema": None,
     "pg_typesafe": None,
     "stannum": "pgembed_stannum",
+    "kyber": None,
     "uuid-ossp": None,
     "provsql": None,
 }
@@ -90,6 +91,7 @@ EXTENSION_SO_FILES = {
     "pg_jsonschema": ("pg_jsonschema.dylib", "pg_jsonschema.so", "pg_jsonschema.dll"),
     "pg_typesafe": ("typesafe.dylib", "typesafe.so", "typesafe.dll"),
     "stannum": ("stannum.dylib", "stannum.so", "stannum.dll"),
+    "kyber": ("kyber.dylib", "kyber.so", "kyber.dll"),
     "uuid-ossp": ("uuid-ossp.dylib", "uuid-ossp.so", "uuid-ossp.dll"),
     "provsql": ("provsql.dylib", "provsql.so", "provsql.dll"),
 }
@@ -279,6 +281,7 @@ def get_extension_create_name(name: str) -> str:
         "pg_jsonschema": "pg_jsonschema",
         "pg_typesafe": "typesafe",
         "stannum": "stannum",
+        "kyber": "kyber",
         "uuid-ossp": "uuid-ossp",
         "provsql": "provsql",
     }.get(name, name)

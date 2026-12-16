@@ -21,6 +21,7 @@ def test_resolve_extension_name_accepts_both_spellings():
     assert pgembed.resolve_extension_name("pgvector") == "pgvector"
     assert pgembed.resolve_extension_name("vchord") == "vectorchord"
     assert pgembed.resolve_extension_name("typesafe") == "pg_typesafe"
+    assert pgembed.resolve_extension_name("kyber") == "kyber"
     # A PostgreSQL-shipped extension keeps its own name.
     assert pgembed.resolve_extension_name("ltree") == "ltree"
 
@@ -67,6 +68,17 @@ def test_gnomon_profile_is_registered():
     # The C module's heartbeat worker only starts for databases listed before
     # the postmaster does; bootstrap creates the extensions in `postgres`.
     assert GNOMON_PROFILE.settings["gnomon.heartbeat_databases"] == "postgres"
+
+
+def test_kyber_profile_is_registered():
+    from pgembed.base import KYBER_PROFILE
+
+    assert PROFILES["kyber"] is KYBER_PROFILE
+    assert KYBER_PROFILE.extensions == ("kyber",)
+    assert "kyber" in KYBER_PROFILE.preload
+    # PostgreSQL 14-18 cannot decode commits for live queries until logical
+    # WAL is active; it is a postmaster-start setting, so the profile owns it.
+    assert KYBER_PROFILE.settings["wal_level"] == "logical"
 
 
 def test_base_profile_steers_jev_at_the_gateway():
@@ -119,6 +131,21 @@ def test_bootstrap_creates_the_gnomon_extension_set(tmp_path):
     assert "gnomon_c" in installed, installed
     assert server._psql_scalar("SHOW gnomon.heartbeat_databases") == "postgres"
     assert server._psql_scalar("SHOW gnomon.c_module") == "on"
+
+
+@integration
+def test_bootstrap_creates_the_kyber_extension_set(tmp_path):
+    if not pgembed.has_extension("kyber"):
+        pytest.skip("kyber is not installed in this build")
+    server = bootstrap(tmp_path / "data", profile="kyber", cleanup_mode="delete")
+    report = server.bootstrap_report
+
+    assert report.ok, report.summary()
+    assert "kyber" in server.running_preload_libraries()
+    assert server._psql_scalar("SHOW wal_level") == "logical"
+    assert server._psql_scalar(
+        "SELECT extversion FROM pg_extension WHERE extname = 'kyber'"
+    ) == "0.1.1"
 
 
 @integration

@@ -46,9 +46,9 @@ RUST_EXTENSIONS_SUPPORTED := $(if $(filter 1,$(IS_MUSL)),0,1)
 BUILD_JOBS ?= $(shell n=$$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4); if [ $$n -gt 8 ]; then echo 8; else echo $$n; fi)
 
 ifeq ($(RUST_EXTENSIONS_SUPPORTED),1)
-EXTENSIONS ?= pgvector vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum uuid-ossp provsql
+EXTENSIONS ?= pgvector vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber uuid-ossp provsql
 else
-EXTENSIONS ?= pgvector age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum uuid-ossp provsql
+EXTENSIONS ?= pgvector age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber uuid-ossp provsql
 endif
 REQUESTED_EXTENSIONS := $(strip $(EXTENSIONS))
 # provsql.control declares `requires = 'uuid-ossp'`; keep the dependency in the
@@ -312,14 +312,15 @@ PGTAP_DIR := pgtap-$(PGTAP_TAG)
 # installs; the C module adds routing, locks, a faster write path and the
 # heartbeat worker, and needs shared_preload_libraries = 'gnomon_c'.
 #
-# v1.0.2 is not tagged upstream (the newest tag is v1.0.1), while this tree's
-# control files already declare 1.0.2. Pin the commit whose tree those files
-# came from, not the moving main branch; GNOMON_VERSION makes reattestation fail
-# if the installed payload ever comes from a different tree.
-GNOMON_COMMIT := 0e641e6f9167de6221fd46fc3e3fc67dc4101553
+# v1.0.2 is tagged upstream (4c16655), but the pinned commit sits 2 commits ahead
+# of it: it carries the _stamp_fresh history-write ordering fix for concurrent key
+# reuse. Pin that commit (the local checkout's HEAD) so the bundle ships the fix;
+# GNOMON_VERSION makes reattestation fail if the installed payload ever comes from
+# a different tree.
+GNOMON_COMMIT := bc064312d6ddb4332943116ebdc32ffd6e66f440
 GNOMON_VERSION := 1.0.2
 GNOMON_REPO := https://github.com/bitsinfra/gnomon.git
-GNOMON_SHA256 := b3d67433dd1391ae9bc4f06f0f18268586d6550cd75607baffa8278a011d6ebd
+GNOMON_SHA256 := e7e0689ba0d32050e3d6cad6f6f6304cf5d12c5e82bb118d234aaec20b995398
 GNOMON_URL := https://codeload.github.com/bitsinfra/gnomon/tar.gz/$(GNOMON_COMMIT)
 GNOMON_DIR := gnomon-$(GNOMON_COMMIT)
 
@@ -378,7 +379,18 @@ STANNUM_PGRX_VERSION := 0.19.1
 STANNUM_PGRX_ROOT := $(STANNUM_DIR)/.pgrx-cli
 STANNUM_PGRX_HOME := $(STANNUM_DIR)/.pgrx-home
 
-NATIVE_BUILD_DIRS := $(POSTGRES_SRC) $(POSTGRES_BLD) $(PGVECTOR_DIR) $(VECTORCHORD_DIR) $(AGE_DIR) $(PSQL_BM25S_DIR) $(TIMESCALEDB_DIR) $(PG_CRON_DIR) $(PG_NET_DIR) $(PGSQL_HTTP_DIR) $(PLSH_DIR) $(FIREBIRD_FDW_DIR) $(LIBFQ_DIR) $(LIBTOMMATH_DIR) $(FIREBIRD_FDW_DEPS_DIR) $(PGMQ_DIR) $(PG_PARTMAN_DIR) $(PGTAP_DIR) $(GNOMON_DIR) $(PG_JSONSCHEMA_DIR) $(PG_TYPESAFE_DIR) $(STANNUM_DIR) $(OSSP_UUID_DIR) $(PROVSQL_DIR) $(UUID_OSSP_DIR)
+# Kyber is a plain C/PGXS extension. Pin main rather than the v0.1.1 tag:
+# main keeps the same 0.1.1 catalog version while carrying the post-release
+# worker fixes the live-query path needs. KYBER_VERSION is still the control
+# file's expected default_version, so reattestation fails if the pin and the
+# installed payload drift apart.
+KYBER_COMMIT := d53dec23785d5b3c405b40b241ae8f265398016c
+KYBER_VERSION := 0.1.1
+KYBER_REPO := https://github.com/reylosql/kyber.git
+KYBER_DIR := kyber-$(KYBER_COMMIT)
+KYBER_SOURCE_VERIFIED := $(KYBER_DIR)/.pgembed-source-verified
+
+NATIVE_BUILD_DIRS := $(POSTGRES_SRC) $(POSTGRES_BLD) $(PGVECTOR_DIR) $(VECTORCHORD_DIR) $(AGE_DIR) $(PSQL_BM25S_DIR) $(TIMESCALEDB_DIR) $(PG_CRON_DIR) $(PG_NET_DIR) $(PGSQL_HTTP_DIR) $(PLSH_DIR) $(FIREBIRD_FDW_DIR) $(LIBFQ_DIR) $(LIBTOMMATH_DIR) $(FIREBIRD_FDW_DEPS_DIR) $(PGMQ_DIR) $(PG_PARTMAN_DIR) $(PGTAP_DIR) $(GNOMON_DIR) $(PG_JSONSCHEMA_DIR) $(PG_TYPESAFE_DIR) $(STANNUM_DIR) $(KYBER_DIR) $(OSSP_UUID_DIR) $(PROVSQL_DIR) $(UUID_OSSP_DIR)
 
 .PHONY: FORCE
 FORCE:
@@ -446,6 +458,8 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 		'pg_typesafe=$(PG_TYPESAFE_COMMIT)' \
 		'stannum=$(STANNUM_COMMIT)' \
 		'stannum_pgrx=$(STANNUM_PGRX_VERSION)' \
+		'kyber=$(KYBER_COMMIT)' \
+		'kyber_version=$(KYBER_VERSION)' \
 		'contrib_install=v1' \
 		'openssl_prefix=$(OPENSSL_PREFIX)' \
 		'tigerfs=$(TIGERFS_TAG):$(TIGERFS_OS):$(TIGERFS_ARCH):$(TIGERFS_EXPECTED_SHA256)' \
@@ -459,7 +473,7 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 	rm -rf "$(INSTALL_PREFIX)" $(NATIVE_BUILD_DIRS); \
 	mv -f "$$tmp" "$@"
 
-.PHONY: all postgres pgvector provsql uuid-ossp vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum relativize bundle-metadata reattest
+.PHONY: all postgres pgvector provsql uuid-ossp vectorchord age psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber relativize bundle-metadata reattest
 all: postgres $(EXTENSIONS) relativize bundle-metadata
 postgres: $(INSTALL_PREFIX)/bin/postgres
 pgvector: postgres $(INSTALL_PREFIX)/lib/postgresql/vector.$(PG_DLSUFFIX)
@@ -500,6 +514,7 @@ else
 stannum:
 	$(error stannum is unsupported on musl)
 endif
+kyber: postgres $(INSTALL_PREFIX)/lib/postgresql/kyber.$(PG_DLSUFFIX)
 
 $(POSTGRES_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
 	@set -eu; \
@@ -975,6 +990,21 @@ else
 	$(error stannum is unsupported on musl)
 endif
 
+$(KYBER_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
+	@set -eu; \
+	rm -rf "$(KYBER_DIR)"; \
+	git init "$(KYBER_DIR)"; \
+	git -C "$(KYBER_DIR)" remote add origin "$(KYBER_REPO)"; \
+	git -C "$(KYBER_DIR)" fetch --depth 1 origin "$(KYBER_COMMIT)"; \
+	git -C "$(KYBER_DIR)" checkout --detach FETCH_HEAD; \
+	test "$$(git -C "$(KYBER_DIR)" rev-parse HEAD)" = "$(KYBER_COMMIT)"; \
+	test -f "$(KYBER_DIR)/extension/Makefile"; \
+	grep -q "^default_version = '$(KYBER_VERSION)'" "$(KYBER_DIR)/extension/kyber.control"; \
+	touch "$@"
+
+$(INSTALL_PREFIX)/lib/postgresql/kyber.$(PG_DLSUFFIX): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(KYBER_SOURCE_VERIFIED) $(INSTALL_PREFIX)/bin/postgres
+	unset MAKELEVEL MAKEFLAGS MFLAGS && $(MAKE) -C $(KYBER_DIR)/extension PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config -j$(BUILD_JOBS) && $(MAKE) -C $(KYBER_DIR)/extension PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config install
+
 $(TIGERFS_CONFIG_STAMP): FORCE
 	@set -eu; \
 	if test -z "$(TIGERFS_EXPECTED_SHA256)"; then echo 'no pinned SHA-256 for TigerFS $(TIGERFS_OS)/$(TIGERFS_ARCH)' >&2; exit 1; fi; \
@@ -1058,8 +1088,10 @@ reattest:
 		--source-lock "pg_jsonschema=commit:$(PG_JSONSCHEMA_COMMIT)" \
 		--source-lock "pg_typesafe=commit:$(PG_TYPESAFE_COMMIT)" \
 		--source-lock "stannum=commit:$(STANNUM_COMMIT)" \
+		--source-lock "kyber=commit:$(KYBER_COMMIT)" \
 		--expected-version "pg_typesafe=$(PG_TYPESAFE_VERSION)" \
 		--expected-version "stannum=$(STANNUM_VERSION)" \
+		--expected-version "kyber=$(KYBER_VERSION)" \
 		--expected-version "gnomon=$(GNOMON_VERSION)" \
 		--expected-version "gnomon_c=$(GNOMON_VERSION)" \
 		--source-lock "tigerfs=sha256:$(TIGERFS_EXPECTED_SHA256):$(TIGERFS_TAG)"

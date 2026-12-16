@@ -95,6 +95,7 @@ DEFAULT_SOURCE_LOCKS = {
     # Makefile's own (ad4d3b74 recorded while the Makefile said 3227d7af), which
     # is the failure mode this dict exists to catch.
     "stannum": f"stannum=commit:{_MAKEFILE_PINS['STANNUM_COMMIT']}",
+    "kyber": f"kyber=commit:{_MAKEFILE_PINS['KYBER_COMMIT']}",
     "provsql": f"provsql=sha256:{_MAKEFILE_PINS['PROVSQL_SHA256']}:{_MAKEFILE_PINS['PROVSQL_TAG']}",
     # contrib/uuid-ossp is rebuilt from the pinned PostgreSQL tree; the OSSP
     # library it statically links is a separate pinned component.
@@ -223,6 +224,10 @@ def test_schema_v1_metadata_loads(tmp_path: Path) -> None:
     assert metadata.extensions["stannum"].version is None
     assert metadata.extensions["stannum"].source_commit is None
     assert metadata.extensions["stannum"].source_sha256 is None
+    assert metadata.extensions["kyber"].has_library is True
+    assert metadata.extensions["kyber"].built is False
+    assert metadata.extensions["kyber"].requires_preload is False
+    assert metadata.extensions["kyber"].preload_name == "kyber"
     assert "pg_textsearch" not in metadata.extensions
     assert BUNDLE_METADATA_PATH.parts[-4:] == (
         "pginstall", "share", "pgembed", "build-metadata.json"
@@ -327,6 +332,34 @@ def test_generator_records_gnomon_core_and_c_module(tmp_path: Path) -> None:
     assert gnomon_c.create_name == "gnomon_c"
     assert gnomon_c.version == "1.0.2"
     assert gnomon_c.source_commit == _MAKEFILE_PINS["GNOMON_COMMIT"]
+
+
+def test_generator_records_kyber_lock_commit(tmp_path: Path) -> None:
+    prefix = _prefix(tmp_path)
+    extension_dir = prefix / "share" / "postgresql" / "extension"
+    (extension_dir / "kyber.control").write_text("default_version = '0.1.1'\n")
+    (extension_dir / "kyber--0.1.1.sql").write_text("-- fixture\n")
+    library = prefix / "lib" / "postgresql" / "kyber.dylib"
+    library.write_bytes(b"fixture")
+
+    output = prefix / "bundle-metadata.json"
+    result = _generate(
+        prefix,
+        output,
+        requested="pgvector kyber",
+        built="pgvector kyber",
+    )
+    assert result.returncode == 0, result.stderr
+    metadata = load_bundle_metadata(output)
+    assert metadata is not None
+    kyber = metadata.extensions["kyber"]
+    assert kyber.version == "0.1.1"
+    assert kyber.create_name == "kyber"
+    assert kyber.requires_preload is False
+    assert kyber.preload_name == "kyber"
+    assert kyber.source_commit == _MAKEFILE_PINS["KYBER_COMMIT"]
+    assert kyber.source_ref == _MAKEFILE_PINS["KYBER_COMMIT"]
+    assert kyber.source_sha256 is None
 
 
 def test_native_built_extension_cannot_omit_library(tmp_path: Path) -> None:

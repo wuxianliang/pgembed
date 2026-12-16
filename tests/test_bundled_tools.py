@@ -104,6 +104,7 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
         "pg_jsonschema",
         "pg_typesafe",
         "stannum",
+        "kyber",
         "uuid-ossp",
         "provsql",
     }
@@ -226,6 +227,17 @@ def test_release_bundle_contains_complete_attested_extension_set() -> None:
     assert stannum.source_commit == makefile_pin("STANNUM_COMMIT")
     stannum_library_path = bundle_root / stannum.library
     assert stannum_library_path.is_file(), f"stannum library is missing: {stannum_library_path}"
+
+    kyber = metadata.extensions["kyber"]
+    assert kyber.requires_preload is False
+    assert kyber.preload_name == "kyber"
+    assert kyber.create_name == "kyber"
+    assert kyber.version == makefile_pin("KYBER_VERSION")
+    assert kyber.has_library is True
+    assert kyber.library is not None
+    assert kyber.source_commit == makefile_pin("KYBER_COMMIT")
+    kyber_library_path = bundle_root / kyber.library
+    assert kyber_library_path.is_file(), f"kyber library is missing: {kyber_library_path}"
 
     uuid_ossp = metadata.extensions["uuid-ossp"]
     assert uuid_ossp.requires_preload is False

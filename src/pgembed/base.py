@@ -96,9 +96,29 @@ GNOMON_PROFILE = ExtensionProfile(
     ),
 )
 
+# Kyber is opt-in because live queries need logical WAL on PostgreSQL 18 and
+# preloading kyber installs cluster-wide commit/observer hooks. Both choices
+# are useful for a live-query server but inappropriate to impose on base.
+KYBER_PROFILE = ExtensionProfile(
+    name="kyber",
+    extensions=("kyber",),
+    preload=("kyber",),
+    settings={
+        # PostgreSQL 14-18 require logical WAL before Kyber can decode commits.
+        # This is a postmaster-start setting, so it must be written before the
+        # first launch rather than repaired after CREATE EXTENSION fails.
+        "wal_level": "logical",
+    },
+    description=(
+        "live queries inside PostgreSQL (kyber), with logical WAL and the "
+        "optional preload enabled for low-latency delivery and background workers"
+    ),
+)
+
 PROFILES: dict[str, ExtensionProfile] = {
     BASE_PROFILE.name: BASE_PROFILE,
     GNOMON_PROFILE.name: GNOMON_PROFILE,
+    KYBER_PROFILE.name: KYBER_PROFILE,
 }
 
 
@@ -191,8 +211,9 @@ def bootstrap(
     Args:
         pgdata: Data directory. Defaults to :func:`pgembed.default_pgdata`, a
             per-user path created on demand.
-        profile: Named extension set: ``"base"`` (vectors, search, queues) or
-            ``"gnomon"`` (history, branches, merges, and the C heartbeat module).
+        profile: Named extension set: ``"base"`` (vectors, search, queues),
+            ``"gnomon"`` (history, branches, merges, and the C heartbeat module),
+            or ``"kyber"`` (live queries with logical WAL).
         extensions: Override the profile's extension list.
         preload: Override the profile's ``shared_preload_libraries``. Passing
             ``()`` starts with no preload, which makes extensions that require

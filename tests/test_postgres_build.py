@@ -109,6 +109,8 @@ def test_identical_stamp_preserves_mtime_and_complete_prefix(tmp_path: Path) -> 
         ("PG_TYPESAFE_COMMIT", "0" * 40),
         ("STANNUM_COMMIT", "0" * 40),
         ("STANNUM_PGRX_VERSION", "0.16.1"),
+        ("KYBER_COMMIT", "0" * 40),
+        ("KYBER_VERSION", "0.1.2"),
         ("PROVSQL_SHA256", "0" * 64),
         ("OSSP_UUID_SHA256", "0" * 64),
         ("POSTGRES_SOURCE_COMMIT", "0" * 40),
@@ -202,6 +204,8 @@ def test_source_lock_and_toolchain_are_recorded(tmp_path: Path) -> None:
     assert "pg_typesafe_patch=" not in text
     assert f"stannum={makefile_pin('STANNUM_COMMIT')}" in text
     assert "stannum_pgrx=0.19.1" in text
+    assert f"kyber={makefile_pin('KYBER_COMMIT')}" in text
+    assert f"kyber_version={makefile_pin('KYBER_VERSION')}" in text
     assert f"provsql={makefile_pin('PROVSQL_TAG')}:{makefile_pin('PROVSQL_SHA256')}" in text
     assert "provsql_boost_prefix=" in text
     assert f"uuid-ossp={makefile_pin('POSTGRES_SOURCE_COMMIT')}" in text
@@ -256,6 +260,7 @@ def test_all_git_sources_use_verification_markers() -> None:
         "PG_JSONSCHEMA_SOURCE_VERIFIED",
         "PG_TYPESAFE_SOURCE_VERIFIED",
         "STANNUM_SOURCE_VERIFIED",
+        "KYBER_SOURCE_VERIFIED",
     )
     for marker in markers:
         assert f"$({marker}): $(POSTGRES_BUNDLE_CONFIG_STAMP)" in makefile

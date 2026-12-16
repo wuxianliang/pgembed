@@ -101,6 +101,14 @@ EXTENSIONS: dict[str, dict[str, Any]] = {
         preload_name=None,
         requires_preload=False,
     ),
+    # Kyber live queries work without preloading, but the preload enables the
+    # low-latency path and the optional loss-window/expiry/coalescing workers.
+    "kyber": dict(
+        stem="kyber",
+        create_name="kyber",
+        preload_name="kyber",
+        requires_preload=False,
+    ),
     # PostgreSQL contrib, rebuilt out of tree against a private static OSSP
     # UUID because the bundled PostgreSQL was configured without --with-uuid.
     # Its source identity is the pinned PostgreSQL commit.
