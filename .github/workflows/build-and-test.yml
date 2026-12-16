@@ -109,7 +109,7 @@ jobs:
           for path in (Path('pgbuild'), Path('src/pgembed/pginstall')):
               if path.name == 'pgbuild':
                   for child in path.iterdir():
-                      if child.name not in ('Makefile', 'patches'):
+                      if child.name != 'Makefile':
                           shutil.rmtree(child, ignore_errors=True) if child.is_dir() else child.unlink(missing_ok=True)
               else:
                   shutil.rmtree(path, ignore_errors=True)
@@ -126,7 +126,7 @@ jobs:
           path: |
             pgbuild
             src/pgembed/pginstall
-          key: ${{ env.PG_BUILD_CACHE_EPOCH }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile', 'pgbuild/Makefile', 'tools/generate_bundle_metadata.py', 'tools/build_firebird_fdw_deps.sh', 'pgbuild/patches/**', '.github/workflows/build-and-test.yml') }}
+          key: ${{ env.PG_BUILD_CACHE_EPOCH }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile', 'pgbuild/Makefile', 'tools/generate_bundle_metadata.py', 'tools/build_firebird_fdw_deps.sh', '.github/workflows/build-and-test.yml') }}
       - name: Install Rust
         if: matrix.os != 'ubuntu-latest'
         run: |
@@ -160,7 +160,7 @@ jobs:
           path: |
             pgbuild
             src/pgembed/pginstall
-          key: ${{ env.PG_BUILD_CACHE_EPOCH }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile', 'pgbuild/Makefile', 'tools/generate_bundle_metadata.py', 'tools/build_firebird_fdw_deps.sh', 'pgbuild/patches/**', '.github/workflows/build-and-test.yml') }}
+          key: ${{ env.PG_BUILD_CACHE_EPOCH }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile', 'pgbuild/Makefile', 'tools/generate_bundle_metadata.py', 'tools/build_firebird_fdw_deps.sh', '.github/workflows/build-and-test.yml') }}
       - name: Build CPython 3.12-3.14 wheels
         env:
           CIBW_ARCHS: ${{ matrix.arch }}
@@ -279,7 +279,7 @@ jobs:
           path: |
             pgbuild
             src/pgembed/pginstall
-          key: ${{ env.PG_BUILD_CACHE_EPOCH }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile', 'pgbuild/Makefile', 'tools/generate_bundle_metadata.py', 'tools/build_firebird_fdw_deps.sh', 'pgbuild/patches/**', '.github/workflows/build-and-test.yml') }}
+          key: ${{ env.PG_BUILD_CACHE_EPOCH }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile', 'pgbuild/Makefile', 'tools/generate_bundle_metadata.py', 'tools/build_firebird_fdw_deps.sh', '.github/workflows/build-and-test.yml') }}
       - name: Build stannum native prefix (macOS)
         if: ${{ matrix.os != 'ubuntu-latest' && steps.restore-postgres.outputs.cache-hit != 'true' }}
         shell: bash

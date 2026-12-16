@@ -32,10 +32,10 @@ Think of it like SQLite, but with the power of PostgreSQL. Just `pip install pge
 - **Container-friendly core database**: SQL access works in containers and sandboxes; TigerFS filesystem mounts additionally require the host mount facility described below
 - **Simple initialization**: `pgembed.get_server(MY_DATA_DIR)` handles `initdb`, port management, and process cleanup automatically
 - **Filesystem access**: Includes [TigerFS](https://github.com/timescale/tigerfs) to mount your database as a filesystem — read and write the same data with SQL or with `ls`/`cat`/`grep`
-- **Vector search ready**: Includes [pgvector](https://github.com/pgvector/pgvector) and [VectorChord](https://github.com/pgsty/vchord) (pgsty/vchord, the maintained continuation of tensorchord/VectorChord) for vector similarity queries and high-performance vector storage
+- **Vector search ready**: Includes [pgvector](https://github.com/pgvector/pgvector) and [VectorChord](https://github.com/wuxianliang/vchord) (pgsty/vchord, the maintained continuation of tensorchord/VectorChord) for vector similarity queries and high-performance vector storage
 - **Graph ready**: Includes [pggql](https://github.com/wuxianliang/pggql) for ISO GQL property graphs
-- **Text search ready**: Includes [psql_bm25s](https://github.com/Intelligent-Internet/psql_bm25s) for BM25-based full-text search with ranking
-- **Time-series ready**: Includes [TimescaleDB](https://github.com/timescale/timescaledb) for hypertables and time-series workloads
+- **Text search ready**: Includes [psql_bm25s](https://github.com/wuxianliang/psql_bm25s) for BM25-based full-text search with ranking
+- **Time-series ready**: Includes [TimescaleDB](https://github.com/wuxianliang/timescaledb) for hypertables and time-series workloads
 - **Scheduling, HTTP & shell**: Includes [pg_cron](https://github.com/citusdata/pg_cron) (job scheduler), [pg_net](https://github.com/supabase/pg_net) (async HTTP client), [pgsql-http](https://github.com/pramsey/pgsql-http) (synchronous HTTP client), and [PL/sh](https://github.com/petere/plsh) (shell-script functions — run bash from SQL)
 - **Firebird FDW**: Includes [firebird_fdw](https://github.com/ibarwick/firebird_fdw) so PostgreSQL can `SELECT`/`INSERT`/`UPDATE`/`DELETE` against a remote Firebird database
 - **Message queue**: Includes [pgmq](https://github.com/pgmq/pgmq) for a lightweight Postgres-native queue (SQS/RSMQ-style send/read/archive) and [pg_partman](https://github.com/pgpartman/pg_partman) for partitioned queues
@@ -43,8 +43,8 @@ Think of it like SQLite, but with the power of PostgreSQL. Just `pip install pge
 - **AI classification**: Includes [pg_typesafe](https://github.com/giuliosmall/pg_typesafe) **0.1.0** to call TypeSafe AI (Jev) from SQL. Keeps the `typesafe_*` text classifiers and adds native `jev_*` row predicates (pg-jev **0.2.0** API: `WHERE jev(tbl, '…')`, `jev_choice`, `jev_score`, …). Requires libcurl.
 - **Provenance & uncertainty**: Includes [ProvSQL](https://github.com/PierreSenellart/provsql) for semiring provenance (`why`/`how`/`where`), probabilities, and Shapley/Banzhaf attribution. Requires `shared_preload_libraries=["provsql"]`.
 - **Indexed search engine**: Includes [stannum](https://github.com/wuxianliang/stannum) (our fork of TeamSpringbird/stannum, a fork of PlanetScale Lead; carries the `jieba` word-level Chinese tokenizer) for BM25 search with Boolean/phrase/proximity TINQL queries, highlighting, and `stannum` access-method indexes (Rust/pgrx; development software)
-- **Live queries**: Includes [Kyber](https://github.com/reylosql/kyber), an in-database reactivity engine that makes ordinary `SELECT` queries live and pushes row-level edits after relevant commits. Use the opt-in `kyber` profile: the profile sets `wal_level = logical`, and preloading Kyber enables its low-latency/background-worker features
-- **History & branches**: Includes [gnomon](https://github.com/bitsinfra/gnomon) for version history, time travel, branches, diff, three-way merges and undo inside PostgreSQL, plus its optional C module (`gnomon_c`) for statement routing, real row locks and a heartbeat worker
+- **Live queries**: Includes [Kyber](https://github.com/wuxianliang/kyber), an in-database reactivity engine that makes ordinary `SELECT` queries live and pushes row-level edits after relevant commits. Use the opt-in `kyber` profile: the profile sets `wal_level = logical`, and preloading Kyber enables its low-latency/background-worker features
+- **History & branches**: Includes [gnomon](https://github.com/wuxianliang/gnomon) for version history, time travel, branches, diff, three-way merges and undo inside PostgreSQL, plus its optional C module (`gnomon_c`) for statement routing, real row locks and a heartbeat worker
 - **PostgreSQL contrib**: `pg_stat_statements`, `pg_trgm`, `unaccent`, `pgcrypto`, `ltree`, `hstore`, and `postgres_fdw` are installed with the server so `CREATE EXTENSION` works without extra packages
 
 ## Quick start
@@ -182,9 +182,9 @@ pgembed bundles a curated set of PostgreSQL extensions, built specifically for P
 | Extension | `CREATE EXTENSION` | pgembed key | Preload | Notes |
 |---|---|---|---|---|
 | [pgvector](https://github.com/pgvector/pgvector) | `vector` | `pgvector` | — | required by VectorChord |
-| [VectorChord](https://github.com/pgsty/vchord) | `vchord` | `vectorchord` | `vchord` | high-perf vector storage (Rust/pgrx) |
-| [psql_bm25s](https://github.com/Intelligent-Internet/psql_bm25s) | `psql_bm25s` | `psql_bm25s` | — | BM25 full-text search |
-| [TimescaleDB](https://github.com/timescale/timescaledb) | `timescaledb` | `timescaledb` | `timescaledb` | hypertables / time-series |
+| [VectorChord](https://github.com/wuxianliang/vchord) | `vchord` | `vectorchord` | `vchord` | high-perf vector storage (Rust/pgrx) |
+| [psql_bm25s](https://github.com/wuxianliang/psql_bm25s) | `psql_bm25s` | `psql_bm25s` | — | BM25 full-text search |
+| [TimescaleDB](https://github.com/wuxianliang/timescaledb) | `timescaledb` | `timescaledb` | `timescaledb` | hypertables / time-series |
 | [pg_cron](https://github.com/citusdata/pg_cron) | `pg_cron` | `pg_cron` | `pg_cron` | job scheduler |
 | [pg_net](https://github.com/supabase/pg_net) | `pg_net` | `pg_net` | `pg_net` | async HTTP (requires libcurl) |
 | [pgsql-http](https://github.com/pramsey/pgsql-http) | `http` | `pgsql_http` | — | synchronous HTTP client (requires libcurl) |
@@ -193,8 +193,8 @@ pgembed bundles a curated set of PostgreSQL extensions, built specifically for P
 | [pgmq](https://github.com/pgmq/pgmq) | `pgmq` | `pgmq` | — | SQL-only message queue; partitioned queues use bundled [pg_partman](https://github.com/pgpartman/pg_partman) |
 | [pg_partman](https://github.com/pgpartman/pg_partman) | `pg_partman` | `pg_partman` | — | SQL-only partition manager (background worker not bundled; use `pg_cron` for maintenance) |
 | [pgTAP](https://pgtap.org/) | `pgtap` | `pgtap` | — | SQL-only TAP test framework |
-| [gnomon](https://github.com/bitsinfra/gnomon) | `gnomon` | `gnomon` | — | SQL-only core: version history, time travel, branches, diff, three-way merge and undo. Creates its own schema and `gnomon_*` roles per cluster; `CREATE EXTENSION` needs a superuser (the bundled server is one). |
-| [gnomon C module](https://github.com/bitsinfra/gnomon/blob/main/src/c/README.md) | `gnomon_c` | `gnomon_c` | `gnomon_c` | optional: statement routing (`SET gnomon.branch`), real row locks, point reads, and the heartbeat worker. `requires = 'gnomon'`. |
+| [gnomon](https://github.com/wuxianliang/gnomon) | `gnomon` | `gnomon` | — | SQL-only core: version history, time travel, branches, diff, three-way merge and undo. Creates its own schema and `gnomon_*` roles per cluster; `CREATE EXTENSION` needs a superuser (the bundled server is one). |
+| [gnomon C module](https://github.com/wuxianliang/gnomon/blob/main/src/c/README.md) | `gnomon_c` | `gnomon_c` | `gnomon_c` | optional: statement routing (`SET gnomon.branch`), real row locks, point reads, and the heartbeat worker. `requires = 'gnomon'`. |
 | [pg_jsonschema](https://github.com/supabase/pg_jsonschema) | `pg_jsonschema` | `pg_jsonschema` | — | JSON Schema validation (Rust/pgrx) |
 | [pg_typesafe](https://github.com/giuliosmall/pg_typesafe) | `typesafe` | `pg_typesafe` | — | **0.1.0**: `typesafe_*` classifiers plus native `jev_*` row predicates (pg-jev 0.2.0). `bootstrap()` defaults the native family to api.tu-zi.com/jev-1.14; TypeSafe or OpenRouter also work via GUCs. `\dx` comment: *TypeSafe AI client and native Jev row predicates*. Requires libcurl. |
 | [stannum](https://github.com/wuxianliang/stannum) | `stannum` | `stannum` | — | BM25 search engine with TINQL Boolean/phrase queries, highlighting, and exact counts under concurrent writes (Rust/pgrx; development software; our fork of TeamSpringbird/stannum with the `jieba` tokenizer) |
@@ -326,7 +326,7 @@ SELECT string_agg(tok, '/') FROM stannum.tokenize(
 
 ### Live queries with Kyber
 
-[Kyber](https://github.com/reylosql/kyber) makes ordinary PostgreSQL `SELECT`
+[Kyber](https://github.com/wuxianliang/kyber) makes ordinary PostgreSQL `SELECT`
 queries live: a subscription receives the current result, then row-level edits
 after commits that affect it. Everything runs inside PostgreSQL; clients use the
 plain SQL functions `kyber.subscribe()` and `kyber.next()`, or Kyber's separate

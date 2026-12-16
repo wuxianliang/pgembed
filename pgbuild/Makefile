@@ -138,16 +138,14 @@ UUID_OSSP_DIR := uuid-ossp-$(POSTGRES_SRC_REF)
 # whose 1.5.0 release supports PostgreSQL 15-19 on pgrx 0.20.1.
 VECTORCHORD_TAG := 1.5.0
 VECTORCHORD_SHA256 := 38c3beb9b7577c9846b025ef715534ca5b6956b7ff87f6caee05724422bf700d
-VECTORCHORD_URL := https://github.com/pgsty/vchord/archive/refs/tags/$(VECTORCHORD_TAG).tar.gz
+VECTORCHORD_URL := https://github.com/wuxianliang/vchord/archive/refs/tags/$(VECTORCHORD_TAG).tar.gz
 VECTORCHORD_DIR := vectorchord-$(VECTORCHORD_TAG)
 
-PSQL_BM25S_COMMIT := d1c1db7e6c2a92c2a909e97c51cf2f45c0da808b
-# PostgreSQL 19 added a flags argument to table_beginscan() and
-# table_index_fetch_begin(); upstream has no PostgreSQL 19 build yet (its later
-# commits rename the project to Evoke). The patch is guarded by PG_VERSION_NUM.
-PSQL_BM25S_PATCH := patches/psql_bm25s-pg19.patch
-PSQL_BM25S_PATCH_SHA256 := $(firstword $(shell $(SHA256_CMD) $(PSQL_BM25S_PATCH)))
-PSQL_BM25S_REPO := https://github.com/Intelligent-Internet/psql_bm25s.git
+# wuxianliang/psql_bm25s main: upstream d1c1db7 plus the PostgreSQL 19 port
+# (flags argument of table_beginscan() and table_index_fetch_begin(), guarded by
+# PG_VERSION_NUM). Upstream's later commits rename the project to Evoke.
+PSQL_BM25S_COMMIT := 3af1701d8b4ed9dd1629730528a4450637035d77
+PSQL_BM25S_REPO := https://github.com/wuxianliang/psql_bm25s.git
 PSQL_BM25S_DIR := psql_bm25s-$(PSQL_BM25S_COMMIT)
 PSQL_BM25S_SOURCE_VERIFIED := $(PSQL_BM25S_DIR)/.pgembed-source-verified
 PSQL_BM25S_ICU_PREFIX ?= $(shell if [ -d /opt/homebrew/opt/icu4c@78 ]; then echo /opt/homebrew/opt/icu4c@78; elif [ -d /usr/local/opt/icu4c@78 ]; then echo /usr/local/opt/icu4c@78; fi)
@@ -170,7 +168,7 @@ PSQL_BM25S_RELOCATE_ICU := $(if $(filter Darwin,$(HOST_OS))$(PSQL_BM25S_ICU_PREF
 # the main commit (2.33.0-dev) that does, and move to the first 2.33 tag.
 TIMESCALEDB_TAG := dc8715d7935b10f9dd552bc48757a0d93b2113e6
 TIMESCALEDB_SHA256 := 150333dbc23c25aeddec8a9491f70ca63ad59c3d134c550344f87b135be14242
-TIMESCALEDB_URL := https://codeload.github.com/timescale/timescaledb/tar.gz/$(TIMESCALEDB_TAG)
+TIMESCALEDB_URL := https://codeload.github.com/wuxianliang/timescaledb/tar.gz/$(TIMESCALEDB_TAG)
 TIMESCALEDB_DIR := timescaledb-$(TIMESCALEDB_TAG)
 
 PG_CRON_TAG := v1.6.8
@@ -316,31 +314,28 @@ PGTAP_DIR := pgtap-$(PGTAP_TAG)
 # reuse. Pin that commit (the local checkout's HEAD) so the bundle ships the fix;
 # GNOMON_VERSION makes reattestation fail if the installed payload ever comes from
 # a different tree.
-GNOMON_COMMIT := bc064312d6ddb4332943116ebdc32ffd6e66f440
-# gnomon_c has no PostgreSQL 19 release. The patch follows the 19 API changes
-# (scan flags, ExecInsertIndexTuples, ShmemInitHash, JsonbInState, planner and
-# post_parse_analyze hooks, replorigin_xact_state); every change is guarded by
-# PG_VERSION_NUM, so older majors compile the upstream code unchanged.
-GNOMON_PATCH := patches/gnomon-pg19.patch
-GNOMON_PATCH_SHA256 := $(firstword $(shell $(SHA256_CMD) $(GNOMON_PATCH)))
+# wuxianliang/gnomon main: upstream bc06431 plus the PostgreSQL 19 port of
+# gnomon_c (scan flags, ExecInsertIndexTuples, ShmemInitHash, JsonbInState,
+# planner and post_parse_analyze hooks, replorigin_xact_state), every change
+# guarded by PG_VERSION_NUM.
+GNOMON_COMMIT := f60d5be8e2af7b3a37b54867736be34999b3e97f
 GNOMON_VERSION := 1.0.2
-GNOMON_REPO := https://github.com/bitsinfra/gnomon.git
-GNOMON_SHA256 := e7e0689ba0d32050e3d6cad6f6f6304cf5d12c5e82bb118d234aaec20b995398
-GNOMON_URL := https://codeload.github.com/bitsinfra/gnomon/tar.gz/$(GNOMON_COMMIT)
+GNOMON_REPO := https://github.com/wuxianliang/gnomon.git
+GNOMON_SHA256 := b3bfc7ccd2dd7be7022a93babcb02aab5e8c2d55a3b8f7726cf82c31db393993
+GNOMON_URL := https://codeload.github.com/wuxianliang/gnomon/tar.gz/$(GNOMON_COMMIT)
 GNOMON_DIR := gnomon-$(GNOMON_COMMIT)
 
 # pgrx extension. supabase/pg_jsonschema has no PostgreSQL 19 build yet; pin
 # the head of supabase/pg_jsonschema#111 (pgsty's port: pgrx 0.20.1 and a
 # pg19 feature), which Pigsty ships for PostgreSQL 19. cargo-pgrx is installed
 # into the source tree so it never collides with another CLI on the host.
-PG_JSONSCHEMA_COMMIT := a49dfe71ce5936e5a19ce66051961dcfc8d83e8b
-PG_JSONSCHEMA_REPO := https://github.com/pgsty/pg_jsonschema.git
+# wuxianliang/pg_jsonschema main: that port (a49dfe7) plus the two helpers that
+# left pgrx in 0.20.
+PG_JSONSCHEMA_COMMIT := c4126575a2e44fff092cf3c636d8a66b85f1779a
+PG_JSONSCHEMA_REPO := https://github.com/wuxianliang/pg_jsonschema.git
 PG_JSONSCHEMA_DIR := pg_jsonschema-$(PG_JSONSCHEMA_COMMIT)
 PG_JSONSCHEMA_SOURCE_VERIFIED := $(PG_JSONSCHEMA_DIR)/.pgembed-source-verified
 PG_JSONSCHEMA_PGRX_VERSION := 0.20.1
-# The pgsty port only bumps pgrx; two helpers it calls left pgrx in 0.20.
-PG_JSONSCHEMA_PATCH := patches/pg_jsonschema-pgrx-0.20.patch
-PG_JSONSCHEMA_PATCH_SHA256 := $(firstword $(shell $(SHA256_CMD) $(PG_JSONSCHEMA_PATCH)))
 PG_JSONSCHEMA_PGRX_ROOT := $(PG_JSONSCHEMA_DIR)/.pgrx-cli
 PG_JSONSCHEMA_PGRX_HOME := $(PG_JSONSCHEMA_DIR)/.pgrx-home
 
@@ -395,7 +390,7 @@ STANNUM_PGRX_HOME := $(STANNUM_DIR)/.pgrx-home
 # installed payload drift apart.
 KYBER_COMMIT := d53dec23785d5b3c405b40b241ae8f265398016c
 KYBER_VERSION := 0.1.1
-KYBER_REPO := https://github.com/reylosql/kyber.git
+KYBER_REPO := https://github.com/wuxianliang/kyber.git
 KYBER_DIR := kyber-$(KYBER_COMMIT)
 KYBER_SOURCE_VERIFIED := $(KYBER_DIR)/.pgembed-source-verified
 
@@ -451,7 +446,6 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 		'ossp_uuid=$(OSSP_UUID_TAG):$(OSSP_UUID_SHA256)' \
 		'vectorchord=$(VECTORCHORD_TAG):$(VECTORCHORD_SHA256)' \
 		'psql_bm25s=$(PSQL_BM25S_COMMIT)' \
-		'psql_bm25s_patch=$(PSQL_BM25S_PATCH_SHA256)' \
 		'psql_bm25s_icu_prefix=$(PSQL_BM25S_ICU_PREFIX)' \
 		'psql_bm25s_ldflags=$(PSQL_BM25S_LDFLAGS)' \
 		'timescaledb=$(TIMESCALEDB_TAG):$(TIMESCALEDB_SHA256)' \
@@ -474,12 +468,10 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 		'pg_partman=$(PG_PARTMAN_TAG):$(PG_PARTMAN_SHA256)' \
 		'pgtap=$(PGTAP_TAG):$(PGTAP_SHA256)' \
 		'gnomon=$(GNOMON_COMMIT)' \
-		'gnomon_patch=$(GNOMON_PATCH_SHA256)' \
 		'gnomon_c=$(GNOMON_COMMIT)' \
 		'gnomon_version=$(GNOMON_VERSION)' \
 		'pg_jsonschema=$(PG_JSONSCHEMA_COMMIT)' \
 		'pg_jsonschema_pgrx=$(PG_JSONSCHEMA_PGRX_VERSION)' \
-		'pg_jsonschema_patch=$(PG_JSONSCHEMA_PATCH_SHA256)' \
 		'pg_typesafe=$(PG_TYPESAFE_COMMIT)' \
 		'stannum=$(STANNUM_COMMIT)' \
 		'stannum_pgrx=$(STANNUM_PGRX_VERSION)' \
@@ -694,7 +686,7 @@ else
 	$(error vectorchord is unsupported on musl)
 endif
 
-$(PSQL_BM25S_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(PSQL_BM25S_PATCH)
+$(PSQL_BM25S_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
 	@set -eu; \
 	rm -rf "$(PSQL_BM25S_DIR)"; \
 	git init "$(PSQL_BM25S_DIR)"; \
@@ -703,7 +695,6 @@ $(PSQL_BM25S_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(PSQL_BM25S_PATC
 	git -C "$(PSQL_BM25S_DIR)" checkout --detach FETCH_HEAD; \
 	test "$$(git -C "$(PSQL_BM25S_DIR)" rev-parse HEAD)" = "$(PSQL_BM25S_COMMIT)"; \
 	test -f "$(PSQL_BM25S_DIR)/Makefile"; \
-	patch -d "$(PSQL_BM25S_DIR)" -p1 --forward --batch < "$(PSQL_BM25S_PATCH)"; \
 	touch "$@"
 
 $(INSTALL_PREFIX)/lib/postgresql/psql_bm25s.$(PG_DLSUFFIX): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(PSQL_BM25S_SOURCE_VERIFIED) $(INSTALL_PREFIX)/bin/postgres
@@ -917,14 +908,13 @@ $(GNOMON_DIR).tar.gz:
 	printf '%s  %s\n' '$(GNOMON_SHA256)' "$$tmp" | $(SHA256_CMD) -c -; \
 	mv -f "$$tmp" "$@"
 
-$(GNOMON_DIR)/Makefile: $(POSTGRES_BUNDLE_CONFIG_STAMP) $(GNOMON_DIR).tar.gz $(GNOMON_PATCH)
+$(GNOMON_DIR)/Makefile: $(POSTGRES_BUNDLE_CONFIG_STAMP) $(GNOMON_DIR).tar.gz
 	printf '%s  %s\n' '$(GNOMON_SHA256)' '$(GNOMON_DIR).tar.gz' | $(SHA256_CMD) -c -
 	rm -rf $(GNOMON_DIR)
 	mkdir -p $(GNOMON_DIR)
 	tar xzf $(GNOMON_DIR).tar.gz -C $(GNOMON_DIR) --strip-components=1
 	grep -q "^default_version = '$(GNOMON_VERSION)'" $(GNOMON_DIR)/gnomon.control
 	grep -q "^default_version = '$(GNOMON_VERSION)'" $(GNOMON_DIR)/src/c/gnomon_c.control
-	patch -d $(GNOMON_DIR) -p1 --forward --batch < $(GNOMON_PATCH)
 	touch $@
 
 # The C module is optional at CREATE EXTENSION time, but its routing hooks and
@@ -936,7 +926,7 @@ $(INSTALL_PREFIX)/share/postgresql/extension/gnomon.control: $(POSTGRES_BUNDLE_C
 	test -f $(INSTALL_PREFIX)/lib/postgresql/gnomon_c.$(PG_DLSUFFIX)
 	test -f $(INSTALL_PREFIX)/share/postgresql/extension/gnomon_c.control
 
-$(PG_JSONSCHEMA_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(PG_JSONSCHEMA_PATCH)
+$(PG_JSONSCHEMA_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
 	@set -eu; \
 	rm -rf "$(PG_JSONSCHEMA_DIR)"; \
 	git init "$(PG_JSONSCHEMA_DIR)"; \
@@ -945,7 +935,6 @@ $(PG_JSONSCHEMA_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(PG_JSONSCHEM
 	git -C "$(PG_JSONSCHEMA_DIR)" checkout --detach FETCH_HEAD; \
 	test "$$(git -C "$(PG_JSONSCHEMA_DIR)" rev-parse HEAD)" = "$(PG_JSONSCHEMA_COMMIT)"; \
 	test -f "$(PG_JSONSCHEMA_DIR)/Cargo.toml"; \
-	patch -d "$(PG_JSONSCHEMA_DIR)" -p1 --forward --batch < "$(PG_JSONSCHEMA_PATCH)"; \
 	touch "$@"
 
 $(INSTALL_PREFIX)/lib/postgresql/pg_jsonschema.$(PG_DLSUFFIX): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(PG_JSONSCHEMA_SOURCE_VERIFIED) $(INSTALL_PREFIX)/bin/postgres

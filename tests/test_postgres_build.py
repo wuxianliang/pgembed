@@ -200,9 +200,6 @@ def test_source_lock_and_toolchain_are_recorded(tmp_path: Path) -> None:
     assert "gnomon_version=1.0.2" in text
     assert f"pg_jsonschema={makefile_pin('PG_JSONSCHEMA_COMMIT')}" in text
     assert f"pg_jsonschema_pgrx={makefile_pin('PG_JSONSCHEMA_PGRX_VERSION')}" in text
-    assert "psql_bm25s_patch=" in text
-    assert "gnomon_patch=" in text
-    assert "pg_jsonschema_patch=" in text
     assert "age=" not in text
     assert f"pg_typesafe={makefile_pin('PG_TYPESAFE_COMMIT')}" in text
     # The PG18 noreturn patch was dropped with 0.1.0, which builds on PostgreSQL 18
