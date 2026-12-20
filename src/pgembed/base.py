@@ -49,6 +49,7 @@ BASE_PROFILE = ExtensionProfile(
         "pg_typesafe",
         "pgmq",
         "pg_jsonschema",
+        "pg_sexp",
         "ltree",
         "pg_trgm",
         "pgcrypto",
@@ -68,7 +69,7 @@ BASE_PROFILE = ExtensionProfile(
     description=(
         "vectors (pgvector + VectorChord), BM25 with jieba (stannum), native Jev "
         "decision predicates (typesafe, api.tu-zi.com jev-1.14), queues (pgmq), "
-        "JSON Schema, hierarchy (ltree), trigram matching, crypto helpers"
+        "JSON Schema, S-expressions (pg_sexp), hierarchy (ltree), trigram matching, crypto helpers"
     ),
 )
 

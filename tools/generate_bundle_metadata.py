@@ -117,6 +117,7 @@ EXTENSIONS: dict[str, dict[str, Any]] = {
         preload_name=None,
         requires_preload=False,
     ),
+    "pg_sexp": dict(stem="pg_sexp", create_name="pg_sexp", preload_name=None, requires_preload=False),
     # PostgreSQL contrib, rebuilt out of tree against a private static OSSP
     # UUID because the bundled PostgreSQL was configured without --with-uuid.
     # Its source identity is the pinned PostgreSQL commit.
@@ -794,6 +795,7 @@ def source_locks_from_stamp(stamp: dict[str, str]) -> list[str]:
         "pg_jsonschema",
         "pg_typesafe",
         "stannum",
+        "pg_sexp",
         "uuid-ossp",
     }
     tag_commit = {"pg_cron", "pg_net"}

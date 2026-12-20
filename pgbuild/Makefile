@@ -46,9 +46,9 @@ RUST_EXTENSIONS_SUPPORTED := $(if $(filter 1,$(IS_MUSL)),0,1)
 BUILD_JOBS ?= $(shell n=$$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4); if [ $$n -gt 8 ]; then echo 8; else echo $$n; fi)
 
 ifeq ($(RUST_EXTENSIONS_SUPPORTED),1)
-EXTENSIONS ?= pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum tigerfs kyber pggql uuid-ossp provsql
+EXTENSIONS ?= pgvector vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum tigerfs kyber pggql pg_sexp uuid-ossp provsql
 else
-EXTENSIONS ?= pgvector psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs kyber pggql uuid-ossp provsql
+EXTENSIONS ?= pgvector psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs kyber pggql pg_sexp uuid-ossp provsql
 endif
 REQUESTED_EXTENSIONS := $(strip $(EXTENSIONS))
 # provsql.control declares `requires = 'uuid-ossp'`; keep the dependency in the
@@ -408,7 +408,16 @@ PGGQL_SOURCE_VERIFIED := $(PGGQL_DIR)/.pgembed-source-verified
 PGGQL_ICU_LIBS := $(PSQL_BM25S_LDFLAGS)
 PGGQL_COPT := $(if $(PSQL_BM25S_ICU_PREFIX),-I$(PSQL_BM25S_ICU_PREFIX)/include,)
 
-NATIVE_BUILD_DIRS := $(POSTGRES_SRC) $(POSTGRES_BLD) $(PGVECTOR_DIR) $(VECTORCHORD_DIR) $(PSQL_BM25S_DIR) $(TIMESCALEDB_DIR) $(PG_CRON_DIR) $(PG_NET_DIR) $(PGSQL_HTTP_DIR) $(PLSH_DIR) $(FIREBIRD_FDW_DIR) $(LIBFQ_DIR) $(LIBTOMMATH_DIR) $(FIREBIRD_FDW_DEPS_DIR) $(PGMQ_DIR) $(PG_PARTMAN_DIR) $(PGTAP_DIR) $(GNOMON_DIR) $(PG_JSONSCHEMA_DIR) $(PG_TYPESAFE_DIR) $(STANNUM_DIR) $(KYBER_DIR) $(PGGQL_DIR) $(OSSP_UUID_DIR) $(PROVSQL_DIR) $(UUID_OSSP_DIR)
+# pg_sexp is a plain C/PGXS S-expression type (jsonb-like, GIN/hash indexes).
+# Upstream gdiazlo/pg_sexp has no release tags; pin the wuxianliang mirror, which
+# adds fixes for binary input, number range/round-trip and cdr hashing.
+PG_SEXP_COMMIT := ef253623b6d2afec04a6dcfdd19caf19c8e36345
+PG_SEXP_VERSION := 0.1.0
+PG_SEXP_REPO := https://github.com/wuxianliang/pg_sexp.git
+PG_SEXP_DIR := pg_sexp-$(PG_SEXP_COMMIT)
+PG_SEXP_SOURCE_VERIFIED := $(PG_SEXP_DIR)/.pgembed-source-verified
+
+NATIVE_BUILD_DIRS := $(POSTGRES_SRC) $(POSTGRES_BLD) $(PGVECTOR_DIR) $(VECTORCHORD_DIR) $(PSQL_BM25S_DIR) $(TIMESCALEDB_DIR) $(PG_CRON_DIR) $(PG_NET_DIR) $(PGSQL_HTTP_DIR) $(PLSH_DIR) $(FIREBIRD_FDW_DIR) $(LIBFQ_DIR) $(LIBTOMMATH_DIR) $(FIREBIRD_FDW_DEPS_DIR) $(PGMQ_DIR) $(PG_PARTMAN_DIR) $(PGTAP_DIR) $(GNOMON_DIR) $(PG_JSONSCHEMA_DIR) $(PG_TYPESAFE_DIR) $(STANNUM_DIR) $(KYBER_DIR) $(PGGQL_DIR) $(PG_SEXP_DIR) $(OSSP_UUID_DIR) $(PROVSQL_DIR) $(UUID_OSSP_DIR)
 
 .PHONY: FORCE
 FORCE:
@@ -480,6 +489,8 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 		'pggql=$(PGGQL_COMMIT)' \
 		'pggql_version=$(PGGQL_VERSION)' \
 		'pggql_icu_libs=$(PGGQL_ICU_LIBS)' \
+		'pg_sexp=$(PG_SEXP_COMMIT)' \
+		'pg_sexp_version=$(PG_SEXP_VERSION)' \
 		'contrib_install=v1' \
 		'openssl_prefix=$(OPENSSL_PREFIX)' \
 		'tigerfs=$(TIGERFS_TAG):$(TIGERFS_OS):$(TIGERFS_ARCH):$(TIGERFS_EXPECTED_SHA256)' \
@@ -493,7 +504,7 @@ $(POSTGRES_BUNDLE_CONFIG_STAMP): FORCE
 	rm -rf "$(INSTALL_PREFIX)" $(NATIVE_BUILD_DIRS); \
 	mv -f "$$tmp" "$@"
 
-.PHONY: all postgres pgvector provsql uuid-ossp vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber pggql relativize bundle-metadata reattest
+.PHONY: all postgres pgvector provsql uuid-ossp vectorchord psql_bm25s timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe tigerfs stannum kyber pggql pg_sexp relativize bundle-metadata reattest
 all: postgres $(EXTENSIONS) relativize bundle-metadata
 postgres: $(INSTALL_PREFIX)/bin/postgres
 pgvector: postgres $(INSTALL_PREFIX)/lib/postgresql/vector.$(PG_DLSUFFIX)
@@ -535,6 +546,7 @@ stannum:
 endif
 kyber: postgres $(INSTALL_PREFIX)/lib/postgresql/kyber.$(PG_DLSUFFIX)
 pggql: postgres $(INSTALL_PREFIX)/lib/postgresql/pg_gql.$(PG_DLSUFFIX)
+pg_sexp: postgres $(INSTALL_PREFIX)/lib/postgresql/pg_sexp.$(PG_DLSUFFIX)
 
 $(POSTGRES_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
 	@set -eu; \
@@ -1012,6 +1024,21 @@ $(KYBER_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
 $(INSTALL_PREFIX)/lib/postgresql/kyber.$(PG_DLSUFFIX): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(KYBER_SOURCE_VERIFIED) $(INSTALL_PREFIX)/bin/postgres
 	unset MAKELEVEL MAKEFLAGS MFLAGS && $(MAKE) -C $(KYBER_DIR)/extension PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config -j$(BUILD_JOBS) && $(MAKE) -C $(KYBER_DIR)/extension PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config install
 
+$(PG_SEXP_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
+	@set -eu; \
+	rm -rf "$(PG_SEXP_DIR)"; \
+	git init "$(PG_SEXP_DIR)"; \
+	git -C "$(PG_SEXP_DIR)" remote add origin "$(PG_SEXP_REPO)"; \
+	git -C "$(PG_SEXP_DIR)" fetch --depth 1 origin "$(PG_SEXP_COMMIT)"; \
+	git -C "$(PG_SEXP_DIR)" checkout --detach FETCH_HEAD; \
+	test "$$(git -C "$(PG_SEXP_DIR)" rev-parse HEAD)" = "$(PG_SEXP_COMMIT)"; \
+	test -f "$(PG_SEXP_DIR)/Makefile"; \
+	grep -q "^default_version = '$(PG_SEXP_VERSION)'" "$(PG_SEXP_DIR)/pg_sexp.control"; \
+	touch "$@"
+
+$(INSTALL_PREFIX)/lib/postgresql/pg_sexp.$(PG_DLSUFFIX): $(POSTGRES_BUNDLE_CONFIG_STAMP) $(PG_SEXP_SOURCE_VERIFIED) $(INSTALL_PREFIX)/bin/postgres
+	unset MAKELEVEL MAKEFLAGS MFLAGS && $(MAKE) -C $(PG_SEXP_DIR) PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config -j$(BUILD_JOBS) && $(MAKE) -C $(PG_SEXP_DIR) PG_CONFIG=$(INSTALL_PREFIX)/bin/pg_config install
+
 $(PGGQL_SOURCE_VERIFIED): $(POSTGRES_BUNDLE_CONFIG_STAMP)
 	@set -eu; \
 	rm -rf "$(PGGQL_DIR)"; \
@@ -1125,10 +1152,12 @@ reattest:
 		--source-lock "stannum=commit:$(STANNUM_COMMIT)" \
 		--source-lock "kyber=commit:$(KYBER_COMMIT)" \
 		--source-lock "pggql=commit:$(PGGQL_COMMIT)" \
+		--source-lock "pg_sexp=commit:$(PG_SEXP_COMMIT)" \
 		--expected-version "pg_typesafe=$(PG_TYPESAFE_VERSION)" \
 		--expected-version "stannum=$(STANNUM_VERSION)" \
 		--expected-version "kyber=$(KYBER_VERSION)" \
 		--expected-version "pggql=$(PGGQL_VERSION)" \
+		--expected-version "pg_sexp=$(PG_SEXP_VERSION)" \
 		--expected-version "gnomon=$(GNOMON_VERSION)" \
 		--expected-version "gnomon_c=$(GNOMON_VERSION)" \
 		--source-lock "tigerfs=sha256:$(TIGERFS_EXPECTED_SHA256):$(TIGERFS_TAG)"

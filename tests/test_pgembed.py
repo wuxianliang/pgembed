@@ -532,6 +532,38 @@ def test_pg_jsonschema(tmp_postgres):
     assert "f" in invalid
 
 
+def test_pg_sexp(tmp_postgres):
+    _require_extension("pg_sexp")
+    assert tmp_postgres.create_extension("pg_sexp").strip() == "CREATE EXTENSION"
+    assert tmp_postgres._psql_scalar("SELECT car('(a b c)'::sexp)::text") == "a"
+    assert tmp_postgres._psql_scalar("SELECT cdr('(a b c)'::sexp)::text") == "(b c)"
+    assert tmp_postgres._psql_scalar("SELECT sexp_length('(a b c)'::sexp)") == "3"
+    assert tmp_postgres._psql_scalar(
+        "SELECT '(user (name \"alice\") (age 30))'::sexp @>> '(name \"alice\")'"
+    ) == "t"
+    assert tmp_postgres._psql_scalar("SELECT '(define x 10)'::sexp @~ '(define _ _)'") == "t"
+    assert tmp_postgres._psql_scalar("SELECT sexp_typeof(('1.0'::sexp)::text::sexp)") == "float"
+    assert tmp_postgres._psql_scalar(
+        "SELECT sexp_hash(cdr('(a b c d e f g)'::sexp)) = sexp_hash('(b c d e f g)'::sexp)"
+    ) == "t"
+    with pytest.raises(subprocess.CalledProcessError):
+        tmp_postgres._psql_scalar("SELECT '99999999999999999999'::sexp")
+    tmp_postgres.psql(
+        """
+CREATE TABLE sexp_docs (id serial PRIMARY KEY, expr sexp);
+INSERT INTO sexp_docs (expr)
+SELECT format('(item (id %s) (kind %s))', g, CASE WHEN g % 10 = 0 THEN 'rare' ELSE 'common' END)::sexp
+FROM generate_series(1, 2000) g;
+CREATE INDEX sexp_docs_gin ON sexp_docs USING gin (expr sexp_gin_ops);
+ANALYZE sexp_docs;
+"""
+    )
+    rare = "SELECT count(*) FROM sexp_docs WHERE expr @>> '(kind rare)'"
+    assert tmp_postgres._psql_scalar(rare) == "200"
+    plan = tmp_postgres.psql(f"SET enable_seqscan = off; EXPLAIN (COSTS OFF) {rare};")
+    assert "sexp_docs_gin" in plan
+
+
 def test_pg_typesafe_mock_classification(tmp_postgres):
     _require_extension("pg_typesafe")
     assert tmp_postgres.create_extension("pg_typesafe").strip() == "CREATE EXTENSION"
@@ -1226,6 +1258,7 @@ RELEASE_EXTENSION_ORDER = (
     "stannum",
     "kyber",
     "pggql",
+    "pg_sexp",
     "uuid-ossp",
     "provsql",
 )

@@ -96,6 +96,7 @@ DEFAULT_SOURCE_LOCKS = {
     "stannum": f"stannum=commit:{_MAKEFILE_PINS['STANNUM_COMMIT']}",
     "kyber": f"kyber=commit:{_MAKEFILE_PINS['KYBER_COMMIT']}",
     "pggql": f"pggql=commit:{_MAKEFILE_PINS['PGGQL_COMMIT']}",
+    "pg_sexp": f"pg_sexp=commit:{_MAKEFILE_PINS['PG_SEXP_COMMIT']}",
     "provsql": f"provsql=sha256:{_MAKEFILE_PINS['PROVSQL_SHA256']}:{_MAKEFILE_PINS['PROVSQL_TAG']}",
     # contrib/uuid-ossp is rebuilt from the pinned PostgreSQL tree; the OSSP
     # library it statically links is a separate pinned component.

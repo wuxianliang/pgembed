@@ -63,6 +63,7 @@ EXTENSION_PACKAGES = {
     "stannum": "pgembed_stannum",
     "kyber": None,
     "pggql": None,
+    "pg_sexp": None,
     "uuid-ossp": None,
     "provsql": None,
 }
@@ -93,6 +94,7 @@ EXTENSION_SO_FILES = {
     "stannum": ("stannum.dylib", "stannum.so", "stannum.dll"),
     "kyber": ("kyber.dylib", "kyber.so", "kyber.dll"),
     "pggql": ("pg_gql.dylib", "pg_gql.so", "pg_gql.dll"),
+    "pg_sexp": ("pg_sexp.dylib", "pg_sexp.so", "pg_sexp.dll"),
     "uuid-ossp": ("uuid-ossp.dylib", "uuid-ossp.so", "uuid-ossp.dll"),
     "provsql": ("provsql.dylib", "provsql.so", "provsql.dll"),
 }
@@ -283,6 +285,7 @@ def get_extension_create_name(name: str) -> str:
         "stannum": "stannum",
         "kyber": "kyber",
         "pggql": "pg_gql",
+        "pg_sexp": "pg_sexp",
         "uuid-ossp": "uuid-ossp",
         "provsql": "provsql",
     }.get(name, name)
