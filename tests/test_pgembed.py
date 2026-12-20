@@ -552,9 +552,10 @@ CREATE INDEX sexp_docs_gin ON sexp_docs USING gin (expr sexp_gin_ops);
 ANALYZE sexp_docs;
 """
     )
-    assert tmp_postgres._psql_scalar(
-        "SET enable_seqscan = off; SELECT count(*) FROM sexp_docs WHERE expr @>> '(kind rare)'"
-    ) == "200"
+    rare = "SELECT count(*) FROM sexp_docs WHERE expr @>> '(kind rare)'"
+    assert tmp_postgres._psql_scalar(rare) == "200"
+    plan = tmp_postgres.psql(f"SET enable_seqscan = off; EXPLAIN (COSTS OFF) {rare};")
+    assert "sexp_docs_gin" in plan
 
 
 def test_pg_typesafe_mock_classification(tmp_postgres):
