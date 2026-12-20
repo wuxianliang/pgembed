@@ -542,6 +542,12 @@ def test_pg_sexp(tmp_postgres):
         "SELECT '(user (name \"alice\") (age 30))'::sexp @>> '(name \"alice\")'"
     ) == "t"
     assert tmp_postgres._psql_scalar("SELECT '(define x 10)'::sexp @~ '(define _ _)'") == "t"
+    assert tmp_postgres._psql_scalar("SELECT sexp_typeof(('1.0'::sexp)::text::sexp)") == "float"
+    assert tmp_postgres._psql_scalar(
+        "SELECT sexp_hash(cdr('(a b c d e f g)'::sexp)) = sexp_hash('(b c d e f g)'::sexp)"
+    ) == "t"
+    with pytest.raises(subprocess.CalledProcessError):
+        tmp_postgres._psql_scalar("SELECT '99999999999999999999'::sexp")
     tmp_postgres.psql(
         """
 CREATE TABLE sexp_docs (id serial PRIMARY KEY, expr sexp);

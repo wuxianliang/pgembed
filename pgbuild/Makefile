@@ -409,8 +409,9 @@ PGGQL_ICU_LIBS := $(PSQL_BM25S_LDFLAGS)
 PGGQL_COPT := $(if $(PSQL_BM25S_ICU_PREFIX),-I$(PSQL_BM25S_ICU_PREFIX)/include,)
 
 # pg_sexp is a plain C/PGXS S-expression type (jsonb-like, GIN/hash indexes).
-# Upstream gdiazlo/pg_sexp has no release tags; pin the wuxianliang mirror.
-PG_SEXP_COMMIT := 6bf80b142756273278610fa9ff66472db4cc7f98
+# Upstream gdiazlo/pg_sexp has no release tags; pin the wuxianliang mirror, which
+# adds fixes for binary input, number range/round-trip and cdr hashing.
+PG_SEXP_COMMIT := ef253623b6d2afec04a6dcfdd19caf19c8e36345
 PG_SEXP_VERSION := 0.1.0
 PG_SEXP_REPO := https://github.com/wuxianliang/pg_sexp.git
 PG_SEXP_DIR := pg_sexp-$(PG_SEXP_COMMIT)
