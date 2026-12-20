@@ -209,6 +209,8 @@ def test_source_lock_and_toolchain_are_recorded(tmp_path: Path) -> None:
     assert f"stannum_pgrx={makefile_pin('STANNUM_PGRX_VERSION')}" in text
     assert f"kyber={makefile_pin('KYBER_COMMIT')}" in text
     assert f"kyber_version={makefile_pin('KYBER_VERSION')}" in text
+    assert f"pg_sexp={makefile_pin('PG_SEXP_COMMIT')}" in text
+    assert f"pg_sexp_version={makefile_pin('PG_SEXP_VERSION')}" in text
     assert f"pggql={makefile_pin('PGGQL_COMMIT')}" in text
     assert f"pggql_version={makefile_pin('PGGQL_VERSION')}" in text
     assert f"provsql={makefile_pin('PROVSQL_TAG')}:{makefile_pin('PROVSQL_SHA256')}" in text
@@ -266,6 +268,7 @@ def test_all_git_sources_use_verification_markers() -> None:
         "STANNUM_SOURCE_VERIFIED",
         "KYBER_SOURCE_VERIFIED",
         "PGGQL_SOURCE_VERIFIED",
+        "PG_SEXP_SOURCE_VERIFIED",
     )
     for marker in markers:
         assert f"$({marker}): $(POSTGRES_BUNDLE_CONFIG_STAMP)" in makefile

@@ -40,6 +40,7 @@ Think of it like SQLite, but with the power of PostgreSQL. Just `pip install pge
 - **Firebird FDW**: Includes [firebird_fdw](https://github.com/ibarwick/firebird_fdw) so PostgreSQL can `SELECT`/`INSERT`/`UPDATE`/`DELETE` against a remote Firebird database
 - **Message queue**: Includes [pgmq](https://github.com/pgmq/pgmq) for a lightweight Postgres-native queue (SQS/RSMQ-style send/read/archive) and [pg_partman](https://github.com/pgpartman/pg_partman) for partitioned queues
 - **Validation & tests**: Includes [pg_jsonschema](https://github.com/supabase/pg_jsonschema) for JSON Schema checks on `json`/`jsonb`, and [pgTAP](https://pgtap.org/) for SQL-level TAP tests
+- **S-expressions**: Includes [pg_sexp](https://github.com/wuxianliang/pg_sexp), a jsonb-like `sexp` type for Lisp-style data with `car`/`cdr`/`nth`, containment (`@>`, `@>>`), pattern matching (`@~`, `sexp_find`) and GIN/hash indexes
 - **AI classification**: Includes [pg_typesafe](https://github.com/giuliosmall/pg_typesafe) **0.1.0** to call TypeSafe AI (Jev) from SQL. Keeps the `typesafe_*` text classifiers and adds native `jev_*` row predicates (pg-jev **0.2.0** API: `WHERE jev(tbl, '…')`, `jev_choice`, `jev_score`, …). Requires libcurl.
 - **Provenance & uncertainty**: Includes [ProvSQL](https://github.com/PierreSenellart/provsql) for semiring provenance (`why`/`how`/`where`), probabilities, and Shapley/Banzhaf attribution. Requires `shared_preload_libraries=["provsql"]`.
 - **Indexed search engine**: Includes [stannum](https://github.com/wuxianliang/stannum) (our fork of TeamSpringbird/stannum, a fork of PlanetScale Lead; carries the `jieba` word-level Chinese tokenizer) for BM25 search with Boolean/phrase/proximity TINQL queries, highlighting, and `stannum` access-method indexes (Rust/pgrx; development software)
@@ -64,7 +65,7 @@ records what was created, skipped (not in this wheel), or failed, and
 `bootstrap(strict=True)` raises instead of recording a failure.
 
 The `base` profile creates `vector`, `vchord`, `stannum`, `typesafe`, `pgmq`,
-`pg_jsonschema`, `ltree`, `pg_trgm`, and `pgcrypto`, and preloads `vchord` and
+`pg_jsonschema`, `pg_sexp`, `ltree`, `pg_trgm`, and `pgcrypto`, and preloads `vchord` and
 `pg_stat_statements`. Order matters: PostgreSQL refuses `CREATE EXTENSION vchord`
 unless the postmaster already loaded `vchord`, so the preload has to be in place
 at start time and cannot be added afterwards. The opt-in `kyber` profile is
@@ -198,6 +199,7 @@ pgembed bundles a curated set of PostgreSQL extensions, built specifically for P
 | [pg_jsonschema](https://github.com/supabase/pg_jsonschema) | `pg_jsonschema` | `pg_jsonschema` | — | JSON Schema validation (Rust/pgrx) |
 | [pg_typesafe](https://github.com/giuliosmall/pg_typesafe) | `typesafe` | `pg_typesafe` | — | **0.1.0**: `typesafe_*` classifiers plus native `jev_*` row predicates (pg-jev 0.2.0). `bootstrap()` defaults the native family to api.tu-zi.com/jev-1.14; TypeSafe or OpenRouter also work via GUCs. `\dx` comment: *TypeSafe AI client and native Jev row predicates*. Requires libcurl. |
 | [stannum](https://github.com/wuxianliang/stannum) | `stannum` | `stannum` | — | BM25 search engine with TINQL Boolean/phrase queries, highlighting, and exact counts under concurrent writes (Rust/pgrx; development software; our fork of TeamSpringbird/stannum with the `jieba` tokenizer) |
+| [pg_sexp](https://github.com/wuxianliang/pg_sexp) | `pg_sexp` | `pg_sexp` | — | **0.1.0**: `sexp` S-expression type (like `jsonb` for Lisp data): `car`/`cdr`/`nth`, `@>` / `@>>` containment, `@~` pattern matching, GIN (`sexp_gin_ops`) and hash indexes |
 | [uuid-ossp](https://www.postgresql.org/docs/18/uuid-ossp.html) | `uuid-ossp` | `uuid-ossp` | — | PostgreSQL contrib UUID generators; required by ProvSQL (OSSP UUID linked statically) |
 | [ProvSQL](https://github.com/PierreSenellart/provsql) | `provsql` | `provsql` | `provsql` | semiring provenance: `why`/`how`/`where`, probabilities, Shapley/Banzhaf; uses `uuid-ossp` |
 
@@ -212,7 +214,7 @@ import pgembed
 
 # Check which extensions are available
 print(pgembed.list_extensions())
-# {'pgvector': True, 'vectorchord': True, 'psql_bm25s': True, 'timescaledb': True, 'pg_cron': True, 'pg_net': True, 'pgsql_http': True, 'plsh': True, 'firebird_fdw': True, 'pgmq': True, 'pg_partman': True, 'pgtap': True, 'gnomon': True, 'gnomon_c': True, 'pg_jsonschema': True, 'pg_typesafe': True, 'stannum': True, 'kyber': True, 'pggql': True, 'uuid-ossp': True, 'provsql': True}
+# {'pgvector': True, 'vectorchord': True, 'psql_bm25s': True, 'timescaledb': True, 'pg_cron': True, 'pg_net': True, 'pgsql_http': True, 'plsh': True, 'firebird_fdw': True, 'pgmq': True, 'pg_partman': True, 'pgtap': True, 'gnomon': True, 'gnomon_c': True, 'pg_jsonschema': True, 'pg_typesafe': True, 'stannum': True, 'kyber': True, 'pggql': True, 'pg_sexp': True, 'uuid-ossp': True, 'provsql': True}
 
 # Check if a specific extension is available, then create it
 if pgembed.has_extension('vectorchord'):
@@ -714,7 +716,7 @@ make kyber
 make pggql
 
 # Build specific combination
-make EXTENSIONS="pgvector vectorchord timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber pggql uuid-ossp provsql" all
+make EXTENSIONS="pgvector vectorchord timescaledb pg_cron pg_net pgsql_http plsh firebird_fdw pgmq pg_partman pgtap gnomon gnomon_c pg_jsonschema pg_typesafe stannum kyber pggql pg_sexp uuid-ossp provsql" all
 ```
 
 ## History
